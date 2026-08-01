@@ -7,12 +7,21 @@ verifying, and completing features.
 
 ## Project Stack
 
-See [`stack.md`](./stack.md) for the project stack and structure.
+See [`stack.md`](./stack.md) for the project stack and dependency constraints.
+
+## Domain
+
+- [`glossary.md`](./glossary.md): canonical product terminology and business rules.
 
 ## Architecture Decisions
 
 See [`adr/index.md`](./adr/index.md) for accepted architectural decisions
 and project-wide engineering constraints.
+
+## API
+
+- [`api/openapi.yaml`](./api/openapi.yaml): draft API contract.
+- [`api/conventions.md`](./api/conventions.md): accepted and proposed API conventions.
 
 ## Feature Specifications
 

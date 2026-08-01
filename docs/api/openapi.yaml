@@ -1,0 +1,1351 @@
+openapi: 3.1.0
+
+info:
+  title: AEE Management API
+  version: 0.1.0
+  description: |
+    Draft contract for the AEE monthly charge, payment, and receipt system.
+
+    This document uses the proposed conventions in `docs/api/conventions.md`.
+    Proposed conventions require explicit approval before implementation.
+
+x-status: Draft
+x-pending-approval:
+  - Identifier representation
+  - Money representation
+  - Error format
+  - Pagination format
+  - Persisted status names
+
+servers:
+  - url: /api
+    description: Application API
+
+tags:
+  - name: Authentication
+  - name: Dashboard
+  - name: Children
+  - name: Service Plans
+  - name: Monthly Charges
+  - name: Payments
+  - name: Receipts
+  - name: Public History
+
+paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      operationId: loginAdmin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/refresh:
+    post:
+      tags: [Authentication]
+      operationId: refreshAdminSession
+      security:
+        - refreshCookie: []
+      responses:
+        "200":
+          description: Renewed access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSession"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      operationId: logoutAdmin
+      security:
+        - refreshCookie: []
+      responses:
+        "204":
+          description: Session ended
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      operationId: getCurrentAdmin
+      responses:
+        "200":
+          description: Current administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Admin"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /dashboard:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardSummary
+      parameters:
+        - $ref: "#/components/parameters/ReferenceMonth"
+      responses:
+        "200":
+          description: Dashboard summary for the selected month
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /children:
+    get:
+      tags: [Children]
+      operationId: listChildren
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - name: query
+          in: query
+          schema:
+            type: string
+        - name: archived
+          in: query
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Children page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Children]
+      operationId: createChild
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildInput"
+      responses:
+        "201":
+          description: Child created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildDetails"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /children/{childId}:
+    parameters:
+      - $ref: "#/components/parameters/ChildId"
+
+    get:
+      tags: [Children]
+      operationId: getChild
+      responses:
+        "200":
+          description: Child details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildDetails"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags: [Children]
+      operationId: updateChild
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChildInput"
+      responses:
+        "200":
+          description: Child updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildDetails"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+    delete:
+      tags: [Children]
+      operationId: deleteChild
+      responses:
+        "204":
+          description: Child permanently deleted
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /children/{childId}/archive:
+    post:
+      tags: [Children]
+      operationId: archiveChild
+      parameters:
+        - $ref: "#/components/parameters/ChildId"
+      responses:
+        "200":
+          description: Child archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildDetails"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /children/{childId}/public-link:
+    get:
+      tags: [Children]
+      operationId: getChildPublicLink
+      parameters:
+        - $ref: "#/components/parameters/ChildId"
+      responses:
+        "200":
+          description: Current public-link state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicLink"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /children/{childId}/public-link/regenerate:
+    post:
+      tags: [Children]
+      operationId: regenerateChildPublicLink
+      parameters:
+        - $ref: "#/components/parameters/ChildId"
+      responses:
+        "200":
+          description: Regenerated public link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicLink"
+
+  /children/{childId}/public-link/revoke:
+    post:
+      tags: [Children]
+      operationId: revokeChildPublicLink
+      parameters:
+        - $ref: "#/components/parameters/ChildId"
+      responses:
+        "200":
+          description: Revoked public-link state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicLink"
+
+  /children/{childId}/service-plans:
+    post:
+      tags: [Service Plans]
+      operationId: createServicePlan
+      parameters:
+        - $ref: "#/components/parameters/ChildId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServicePlanInput"
+      responses:
+        "201":
+          description: Service plan created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlan"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /children/{childId}/service-plans/current:
+    get:
+      tags: [Service Plans]
+      operationId: getCurrentServicePlan
+      parameters:
+        - $ref: "#/components/parameters/ChildId"
+      responses:
+        "200":
+          description: Current service plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlan"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /service-plans/{servicePlanId}:
+    parameters:
+      - $ref: "#/components/parameters/ServicePlanId"
+
+    get:
+      tags: [Service Plans]
+      operationId: getServicePlan
+      responses:
+        "200":
+          description: Service plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlan"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    put:
+      tags: [Service Plans]
+      operationId: updateServicePlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServicePlanInput"
+      responses:
+        "200":
+          description: Service plan updated for future months
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlan"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /service-plans/{servicePlanId}/cancel:
+    post:
+      tags: [Service Plans]
+      operationId: cancelServicePlan
+      parameters:
+        - $ref: "#/components/parameters/ServicePlanId"
+      responses:
+        "200":
+          description: Service plan canceled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlan"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /service-plans/{servicePlanId}/archive:
+    post:
+      tags: [Service Plans]
+      operationId: archiveServicePlan
+      parameters:
+        - $ref: "#/components/parameters/ServicePlanId"
+      responses:
+        "200":
+          description: Service plan archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlan"
+
+  /monthly-confirmations:
+    get:
+      tags: [Monthly Charges]
+      operationId: listPendingMonthlyConfirmations
+      parameters:
+        - $ref: "#/components/parameters/ReferenceMonth"
+      responses:
+        "200":
+          description: Open-ended service plans awaiting a monthly decision
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PendingMonthlyConfirmation"
+
+  /service-plans/{servicePlanId}/monthly-confirmations:
+    post:
+      tags: [Monthly Charges]
+      operationId: confirmMonthlyService
+      parameters:
+        - $ref: "#/components/parameters/ServicePlanId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonthlyConfirmationInput"
+      responses:
+        "201":
+          description: Monthly charge created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyCharge"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /service-plans/{servicePlanId}/monthly-pauses:
+    post:
+      tags: [Monthly Charges]
+      operationId: pauseMonthlyService
+      parameters:
+        - $ref: "#/components/parameters/ServicePlanId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonthlyPauseInput"
+      responses:
+        "201":
+          description: Monthly pause recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyPause"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /monthly-charges:
+    get:
+      tags: [Monthly Charges]
+      operationId: listMonthlyCharges
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/ReferenceMonthOptional"
+        - name: childId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/MonthlyChargeStatus"
+        - name: overdue
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Monthly charges page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyChargePage"
+
+  /monthly-charges/{monthlyChargeId}:
+    parameters:
+      - $ref: "#/components/parameters/MonthlyChargeId"
+
+    get:
+      tags: [Monthly Charges]
+      operationId: getMonthlyCharge
+      responses:
+        "200":
+          description: Monthly charge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyCharge"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+    patch:
+      tags: [Monthly Charges]
+      operationId: updateMonthlyCharge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MonthlyChargeUpdate"
+      responses:
+        "200":
+          description: Updated monthly charge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyCharge"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /monthly-charges/{monthlyChargeId}/cancel:
+    post:
+      tags: [Monthly Charges]
+      operationId: cancelMonthlyCharge
+      parameters:
+        - $ref: "#/components/parameters/MonthlyChargeId"
+      responses:
+        "200":
+          description: Canceled monthly charge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MonthlyCharge"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /monthly-charges/{monthlyChargeId}/payment:
+    post:
+      tags: [Payments]
+      operationId: confirmMonthlyChargePayment
+      parameters:
+        - $ref: "#/components/parameters/MonthlyChargeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentInput"
+      responses:
+        "201":
+          description: Payment confirmed and receipt generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentConfirmation"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+
+  /receipts/{receiptId}:
+    get:
+      tags: [Receipts]
+      operationId: getReceipt
+      parameters:
+        - $ref: "#/components/parameters/ReceiptId"
+      responses:
+        "200":
+          description: Receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /receipts/{receiptId}/pdf:
+    get:
+      tags: [Receipts]
+      operationId: downloadReceiptPdf
+      parameters:
+        - $ref: "#/components/parameters/ReceiptId"
+      responses:
+        "200":
+          description: Receipt PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /public/{publicToken}:
+    get:
+      tags: [Public History]
+      operationId: getPublicChildHistory
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/PublicToken"
+      responses:
+        "200":
+          description: Public child history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicChildHistory"
+        "404":
+          $ref: "#/components/responses/PublicNotFound"
+
+  /public/{publicToken}/receipts/{receiptId}:
+    get:
+      tags: [Public History]
+      operationId: getPublicReceipt
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/PublicToken"
+        - $ref: "#/components/parameters/ReceiptId"
+      responses:
+        "200":
+          description: Public receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Receipt"
+        "404":
+          $ref: "#/components/responses/PublicNotFound"
+
+  /public/{publicToken}/receipts/{receiptId}/pdf:
+    get:
+      tags: [Public History]
+      operationId: downloadPublicReceiptPdf
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/PublicToken"
+        - $ref: "#/components/parameters/ReceiptId"
+      responses:
+        "200":
+          description: Public receipt PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/PublicNotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+
+  parameters:
+    ChildId:
+      name: childId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    ServicePlanId:
+      name: servicePlanId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    MonthlyChargeId:
+      name: monthlyChargeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+    ReceiptId:
+      name: receiptId
+      in: path
+      required: true
+      schema:
+        type: string
+
+    PublicToken:
+      name: publicToken
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 16
+
+    ReferenceMonth:
+      name: month
+      in: query
+      required: true
+      schema:
+        $ref: "#/components/schemas/YearMonth"
+
+    ReferenceMonthOptional:
+      name: month
+      in: query
+      required: false
+      schema:
+        $ref: "#/components/schemas/YearMonth"
+
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+
+  responses:
+    Unauthorized:
+      description: Authentication is required or invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    PublicNotFound:
+      description: Public resource unavailable
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    Conflict:
+      description: Request conflicts with the current resource state
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+    ValidationError:
+      description: Field or business validation failed
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    Admin:
+      type: object
+      required: [username]
+      properties:
+        username:
+          type: string
+          example: admin
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+          minLength: 1
+
+    AuthSession:
+      type: object
+      required: [accessToken, tokenType, expiresIn, admin]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          description: Access-token lifetime in seconds
+        admin:
+          $ref: "#/components/schemas/Admin"
+
+    Money:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          pattern: '^-?\d+\.\d{2}$'
+          example: "850.00"
+        currency:
+          type: string
+          const: BRL
+
+    YearMonth:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      example: "2026-08"
+
+    Guardian:
+      type: object
+      additionalProperties: false
+      required: [name, phone]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        phone:
+          type: string
+          minLength: 8
+
+    ChildInput:
+      type: object
+      additionalProperties: false
+      required: [name, birthDate, guardian]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        birthDate:
+          type: string
+          format: date
+        guardian:
+          $ref: "#/components/schemas/Guardian"
+
+    ChildSummary:
+      type: object
+      required: [id, name, birthDate, guardianName, archived]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        guardianName:
+          type: string
+        archived:
+          type: boolean
+        currentServicePlan:
+          anyOf:
+            - $ref: "#/components/schemas/ServicePlanSummary"
+            - type: "null"
+
+    ChildDetails:
+      allOf:
+        - $ref: "#/components/schemas/ChildSummary"
+        - type: object
+          required: [guardian, publicLink]
+          properties:
+            guardian:
+              $ref: "#/components/schemas/Guardian"
+            publicLink:
+              $ref: "#/components/schemas/PublicLink"
+
+    ChildPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/ChildSummary"
+
+    PublicLink:
+      type: object
+      required: [active, createdAt]
+      properties:
+        active:
+          type: boolean
+        shortUrl:
+          anyOf:
+            - type: string
+              format: uri
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+
+    ServicePlanStatus:
+      type: string
+      enum: [ACTIVE, ENDED, CANCELED, ARCHIVED]
+
+    ServicePlanInput:
+      type: object
+      additionalProperties: false
+      required:
+        - description
+        - startDate
+        - plannedSessions
+        - defaultMonthlyAmount
+      properties:
+        description:
+          type: string
+          minLength: 1
+        startDate:
+          type: string
+          format: date
+        endMonth:
+          anyOf:
+            - $ref: "#/components/schemas/YearMonth"
+            - type: "null"
+          description: |
+            Optional final month. The backend derives the final date using the
+            start-day anchor or the month's last valid day.
+        plannedSessions:
+          type: integer
+          minimum: 1
+        defaultMonthlyAmount:
+          $ref: "#/components/schemas/Money"
+
+    ServicePlanSummary:
+      type: object
+      required: [id, description, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        description:
+          type: string
+        status:
+          $ref: "#/components/schemas/ServicePlanStatus"
+
+    ServicePlan:
+      allOf:
+        - $ref: "#/components/schemas/ServicePlanSummary"
+        - type: object
+          required:
+            - childId
+            - startDate
+            - plannedSessions
+            - defaultMonthlyAmount
+            - dueDay
+          properties:
+            childId:
+              type: string
+              format: uuid
+            startDate:
+              type: string
+              format: date
+            endDate:
+              anyOf:
+                - type: string
+                  format: date
+                - type: "null"
+            plannedSessions:
+              type: integer
+              minimum: 1
+            defaultMonthlyAmount:
+              $ref: "#/components/schemas/Money"
+            dueDay:
+              type: integer
+              minimum: 1
+              maximum: 31
+
+    MonthlyChargeStatus:
+      type: string
+      enum: [OPEN, PAID, CANCELED]
+
+    MonthlyChargeSummary:
+      type: object
+      required:
+        - id
+        - childId
+        - childName
+        - referenceMonth
+        - totalAmount
+        - dueDate
+        - status
+        - overdue
+      properties:
+        id:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        childName:
+          type: string
+        referenceMonth:
+          $ref: "#/components/schemas/YearMonth"
+        totalAmount:
+          $ref: "#/components/schemas/Money"
+        dueDate:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/MonthlyChargeStatus"
+        overdue:
+          type: boolean
+
+    MonthlyCharge:
+      allOf:
+        - $ref: "#/components/schemas/MonthlyChargeSummary"
+        - type: object
+          required:
+            - servicePlanId
+            - serviceDescription
+            - plannedSessions
+            - effectiveSessions
+          properties:
+            servicePlanId:
+              type: string
+              format: uuid
+            serviceDescription:
+              type: string
+            plannedSessions:
+              type: integer
+              minimum: 1
+            effectiveSessions:
+              type: integer
+              minimum: 1
+            payment:
+              anyOf:
+                - $ref: "#/components/schemas/Payment"
+                - type: "null"
+            receipt:
+              anyOf:
+                - $ref: "#/components/schemas/ReceiptSummary"
+                - type: "null"
+
+    MonthlyChargeUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        effectiveSessions:
+          type: integer
+          minimum: 1
+        totalAmount:
+          $ref: "#/components/schemas/Money"
+
+    MonthlyChargePage:
+      allOf:
+        - $ref: "#/components/schemas/PageMetadata"
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/MonthlyChargeSummary"
+
+    PendingMonthlyConfirmation:
+      type: object
+      required:
+        - servicePlanId
+        - childId
+        - childName
+        - referenceMonth
+        - suggestedSessions
+        - suggestedAmount
+      properties:
+        servicePlanId:
+          type: string
+          format: uuid
+        childId:
+          type: string
+          format: uuid
+        childName:
+          type: string
+        referenceMonth:
+          $ref: "#/components/schemas/YearMonth"
+        suggestedSessions:
+          type: integer
+          minimum: 1
+        suggestedAmount:
+          $ref: "#/components/schemas/Money"
+        previousServicedMonth:
+          anyOf:
+            - $ref: "#/components/schemas/YearMonth"
+            - type: "null"
+
+    MonthlyConfirmationInput:
+      type: object
+      additionalProperties: false
+      required: [referenceMonth, effectiveSessions, totalAmount]
+      properties:
+        referenceMonth:
+          $ref: "#/components/schemas/YearMonth"
+        effectiveSessions:
+          type: integer
+          minimum: 1
+        totalAmount:
+          $ref: "#/components/schemas/Money"
+
+    MonthlyPauseInput:
+      type: object
+      additionalProperties: false
+      required: [referenceMonth]
+      properties:
+        referenceMonth:
+          $ref: "#/components/schemas/YearMonth"
+        reason:
+          anyOf:
+            - type: string
+              maxLength: 500
+            - type: "null"
+
+    MonthlyPause:
+      type: object
+      required: [id, servicePlanId, referenceMonth, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        servicePlanId:
+          type: string
+          format: uuid
+        referenceMonth:
+          $ref: "#/components/schemas/YearMonth"
+        reason:
+          anyOf:
+            - type: string
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+
+    PaymentInput:
+      type: object
+      additionalProperties: false
+      required: [paidOn, irreversibleConfirmation]
+      properties:
+        paidOn:
+          type: string
+          format: date
+        irreversibleConfirmation:
+          type: boolean
+          const: true
+
+    Payment:
+      type: object
+      required: [id, paidOn, amount, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        paidOn:
+          type: string
+          format: date
+        amount:
+          $ref: "#/components/schemas/Money"
+        createdAt:
+          type: string
+          format: date-time
+
+    PaymentConfirmation:
+      type: object
+      required: [monthlyCharge, payment, receipt]
+      properties:
+        monthlyCharge:
+          $ref: "#/components/schemas/MonthlyCharge"
+        payment:
+          $ref: "#/components/schemas/Payment"
+        receipt:
+          $ref: "#/components/schemas/Receipt"
+
+    ReceiptSummary:
+      type: object
+      required: [id, receiptNumber]
+      properties:
+        id:
+          type: string
+        receiptNumber:
+          type: string
+
+    Receipt:
+      allOf:
+        - $ref: "#/components/schemas/ReceiptSummary"
+        - type: object
+          required:
+            - childName
+            - guardianName
+            - referenceMonth
+            - effectiveSessions
+            - serviceDescription
+            - amount
+            - paidOn
+            - professional
+          properties:
+            childName:
+              type: string
+            guardianName:
+              type: string
+            referenceMonth:
+              $ref: "#/components/schemas/YearMonth"
+            effectiveSessions:
+              type: integer
+              minimum: 1
+            serviceDescription:
+              type: string
+            amount:
+              $ref: "#/components/schemas/Money"
+            paidOn:
+              type: string
+              format: date
+            professional:
+              $ref: "#/components/schemas/ProfessionalSnapshot"
+            signatureImageUrl:
+              anyOf:
+                - type: string
+                  format: uri
+                - type: "null"
+
+    ProfessionalSnapshot:
+      type: object
+      additionalProperties: true
+      description: |
+        Immutable backend-defined snapshot of the business or professional
+        identification printed on the receipt.
+
+    DashboardSummary:
+      type: object
+      required:
+        - month
+        - activeServicePlans
+        - expectedRevenue
+        - receivedRevenue
+        - openCharges
+        - overdueCharges
+        - paidChargesForMonth
+        - pendingMonthlyConfirmations
+      properties:
+        month:
+          $ref: "#/components/schemas/YearMonth"
+        activeServicePlans:
+          type: integer
+          minimum: 0
+        expectedRevenue:
+          $ref: "#/components/schemas/Money"
+        receivedRevenue:
+          $ref: "#/components/schemas/Money"
+          description: Payments whose actual payment date falls in the selected month
+        openCharges:
+          type: integer
+          minimum: 0
+        overdueCharges:
+          type: integer
+          minimum: 0
+        paidChargesForMonth:
+          type: integer
+          minimum: 0
+          description: Charges for the selected reference month that are already paid
+        pendingMonthlyConfirmations:
+          type: integer
+          minimum: 0
+
+    PublicChildHistory:
+      type: object
+      required:
+        - childName
+        - guardianName
+        - openCharges
+        - overdueCharges
+        - paidCharges
+      properties:
+        childName:
+          type: string
+        guardianName:
+          type: string
+        openCharges:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicMonthlyCharge"
+        overdueCharges:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicMonthlyCharge"
+        paidCharges:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicPaidMonthlyCharge"
+
+    PublicMonthlyCharge:
+      type: object
+      required: [referenceMonth, serviceDescription, totalAmount, dueDate]
+      properties:
+        referenceMonth:
+          $ref: "#/components/schemas/YearMonth"
+        serviceDescription:
+          type: string
+        totalAmount:
+          $ref: "#/components/schemas/Money"
+        dueDate:
+          type: string
+          format: date
+
+    PublicPaidMonthlyCharge:
+      allOf:
+        - $ref: "#/components/schemas/PublicMonthlyCharge"
+        - type: object
+          required: [paidOn, receipt]
+          properties:
+            paidOn:
+              type: string
+              format: date
+            receipt:
+              $ref: "#/components/schemas/ReceiptSummary"
+
+    PageMetadata:
+      type: object
+      required: [page, size, totalItems, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+        totalItems:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    Problem:
+      type: object
+      required: [title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        fieldErrors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+
+security:
+  - bearerAuth: []
