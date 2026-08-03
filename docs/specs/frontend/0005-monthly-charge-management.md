@@ -43,6 +43,7 @@ For every open-ended active service plan awaiting the selected month:
 - show child and service description;
 - prefill sessions and amount from the last serviced month;
 - allow confirmation with at least one effective session;
+- require a strictly positive total amount;
 - allow recording a pause with an optional reason;
 - keep undecided items pending indefinitely.
 
@@ -67,6 +68,7 @@ Show:
 
 - Planned sessions are read-only historical reference.
 - Effective sessions and total amount are editable while unpaid.
+- Total amount must remain strictly positive when edited.
 - Editing remains allowed after the due date.
 - Paid and canceled charges are read-only.
 - Do not derive the total from a per-session price.

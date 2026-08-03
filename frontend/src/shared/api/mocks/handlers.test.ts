@@ -171,6 +171,134 @@ describe('dashboard and monthly-charge network mocks', () => {
       receipt: { receiptNumber: expect.any(String) },
     });
   });
+
+  it('keeps every monthly-charge status reachable and derives overdue at the boundary', async () => {
+    const firstPage = await fetch(
+      'http://localhost:8080/api/monthly-charges?month=2026-08&page=0&size=2',
+    );
+    expect(firstPage.status).toBe(200);
+    await expect(firstPage.json()).resolves.toMatchObject({
+      page: 0,
+      size: 2,
+      totalItems: 4,
+      totalPages: 2,
+      items: [
+        { status: 'OPEN', overdue: true },
+        { status: 'OPEN', overdue: false },
+      ],
+    });
+
+    const secondPage = await fetch(
+      'http://localhost:8080/api/monthly-charges?month=2026-08&page=1&size=2',
+    );
+    await expect(secondPage.json()).resolves.toMatchObject({
+      items: [{ status: 'PAID' }, { status: 'CANCELED', overdue: false }],
+    });
+  });
+
+  it('preserves plan snapshots, pause semantics, and contract validation', async () => {
+    const confirmation = await fetch(
+      'http://localhost:8080/api/service-plans/00000000-0000-0000-0000-000000000024/monthly-confirmations',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          referenceMonth: '2026-08',
+          effectiveSessions: 2,
+          totalAmount: { amount: '650.00', currency: 'BRL' },
+        }),
+      },
+    );
+    expect(confirmation.status).toBe(201);
+    await expect(confirmation.json()).resolves.toMatchObject({
+      plannedSessions: 4,
+      effectiveSessions: 2,
+      dueDate: '2026-09-12',
+    });
+
+    const invalid = await fetch(
+      'http://localhost:8080/api/service-plans/00000000-0000-0000-0000-000000000024/monthly-confirmations',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          referenceMonth: '2026-08',
+          effectiveSessions: 0,
+          totalAmount: { amount: '0.00', currency: 'BRL' },
+        }),
+      },
+    );
+    expect(invalid.status).toBe(422);
+
+    resetDashboardMockState();
+
+    resetDashboardMockState();
+    const pause = await fetch(
+      'http://localhost:8080/api/service-plans/00000000-0000-0000-0000-000000000024/monthly-pauses',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          referenceMonth: '2026-08',
+          reason: 'Recesso',
+        }),
+      },
+    );
+    expect(pause.status).toBe(201);
+    const charges = await fetch(
+      'http://localhost:8080/api/monthly-charges?month=2026-08',
+    );
+    await expect(charges.json()).resolves.toMatchObject({ totalItems: 4 });
+  });
+
+  it('enforces unpaid editing and irreversible cancellation conflicts', async () => {
+    const update = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000001',
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          effectiveSessions: 3,
+          totalAmount: { amount: '900.00', currency: 'BRL' },
+        }),
+      },
+    );
+    expect(update.status).toBe(200);
+    await expect(update.json()).resolves.toMatchObject({
+      plannedSessions: 4,
+      effectiveSessions: 3,
+      totalAmount: { amount: '900.00' },
+    });
+
+    const canceled = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000001/cancel',
+      { method: 'POST' },
+    );
+    expect(canceled.status).toBe(200);
+    await expect(canceled.json()).resolves.toMatchObject({
+      status: 'CANCELED',
+      overdue: false,
+    });
+
+    const conflict = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000001',
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          effectiveSessions: 2,
+          totalAmount: { amount: '700.00', currency: 'BRL' },
+        }),
+      },
+    );
+    expect(conflict.status).toBe(409);
+
+    const missing = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000999/cancel',
+      { method: 'POST' },
+    );
+    expect(missing.status).toBe(404);
+  });
 });
 
 describe('children network mocks', () => {

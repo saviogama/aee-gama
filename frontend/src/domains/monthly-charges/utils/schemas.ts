@@ -1,11 +1,15 @@
 import { z } from 'zod';
 
+const positiveAmount = z
+  .string()
+  .regex(
+    /^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/,
+    'Informe um valor maior que zero com duas casas decimais.',
+  );
+
 export const confirmationSchema = z.object({
   effectiveSessions: z.number().int().min(1, 'Informe ao menos uma sessão.'),
-  amount: z
-    .string()
-    .min(1, 'Informe o valor.')
-    .regex(/^\d+(\.\d{1,2})?$/, 'Use um valor monetário válido.'),
+  amount: positiveAmount,
 });
 
 export const pauseSchema = z.object({
@@ -17,10 +21,7 @@ export const pauseSchema = z.object({
 
 export const editSchema = z.object({
   effectiveSessions: z.number().int().min(1, 'Informe ao menos uma sessão.'),
-  amount: z
-    .string()
-    .min(1, 'Informe o valor.')
-    .regex(/^\d+(\.\d{1,2})?$/, 'Use um valor monetário válido.'),
+  amount: positiveAmount,
 });
 
 export const paymentSchema = z.object({

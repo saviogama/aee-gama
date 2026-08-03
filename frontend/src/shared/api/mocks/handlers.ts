@@ -17,8 +17,13 @@ type ServicePlan = components['schemas']['ServicePlan'];
 type ServicePlanInput = components['schemas']['ServicePlanInput'];
 type ServicePlanUpdateInput = components['schemas']['ServicePlanUpdateInput'];
 type ServicePlanPage = components['schemas']['ServicePlanPage'];
+type MonthlyConfirmationInput =
+  components['schemas']['MonthlyConfirmationInput'];
+type MonthlyPauseInput = components['schemas']['MonthlyPauseInput'];
+type MonthlyChargeUpdate = components['schemas']['MonthlyChargeUpdate'];
 
 const admin: Admin = { username: 'admin' };
+const MOCK_BUSINESS_DATE = '2026-08-03';
 let refreshSessionValid = false;
 let accessTokenVersion = 0;
 let disabledPending = new Set<string>();
@@ -161,11 +166,10 @@ function monthEndDate(startDate: string, endMonth: string | null | undefined) {
 function dueDate(startDate: string, referenceMonth: string) {
   const day = Number(startDate.slice(-2));
   const [year, month] = referenceMonth.split('-').map(Number);
-  const next = new Date(Date.UTC(year, month, 0));
-  const lastDay = new Date(
-    Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const lastDay = new Date(Date.UTC(nextYear, nextMonth, 0)).getUTCDate();
+  return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
 }
 
 function planFixture(input: {
@@ -326,6 +330,58 @@ function invalidChildResponse(body: Partial<ChildInput>) {
   });
 }
 
+function invalidMonthlyChargeResponse(
+  body: Partial<MonthlyConfirmationInput | MonthlyChargeUpdate>,
+) {
+  const amount = body.totalAmount?.amount;
+  const positiveAmount = Boolean(
+    amount && /^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/.test(amount),
+  );
+  const fieldErrors = [
+    body.effectiveSessions !== undefined &&
+      body.effectiveSessions < 1 && {
+        field: 'effectiveSessions',
+        message: 'Informe ao menos uma sessão.',
+      },
+    body.totalAmount !== undefined &&
+      !positiveAmount && {
+        field: 'totalAmount.amount',
+        message: 'Informe um valor maior que zero com duas casas decimais.',
+      },
+  ].filter((item): item is { field: string; message: string } => Boolean(item));
+  return fieldErrors.length
+    ? problemResponse({
+        title: 'Validation failed',
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        fieldErrors,
+      })
+    : null;
+}
+
+function invalidPauseResponse(body: Partial<MonthlyPauseInput>) {
+  if (body.reason && body.reason.length > 500)
+    return problemResponse({
+      title: 'Validation failed',
+      status: 422,
+      code: 'VALIDATION_ERROR',
+      fieldErrors: [
+        {
+          field: 'reason',
+          message: 'O motivo deve ter no máximo 500 caracteres.',
+        },
+      ],
+    });
+  return null;
+}
+
+function refreshOverdue() {
+  for (const charge of charges) {
+    charge.overdue =
+      charge.status === 'OPEN' && charge.dueDate < MOCK_BUSINESS_DATE;
+  }
+}
+
 function seedCharges() {
   charges = [
     {
@@ -382,7 +438,24 @@ function seedCharges() {
       },
       receipt: { id: 'receipt-003', receiptNumber: 'REC-003' },
     },
+    {
+      id: '00000000-0000-0000-0000-000000000004',
+      childId: '00000000-0000-0000-0000-000000000011',
+      childName: 'Ana Souza',
+      referenceMonth: '2026-08',
+      totalAmount: money('500.00'),
+      dueDate: '2026-07-15',
+      status: 'CANCELED',
+      overdue: false,
+      servicePlanId: '00000000-0000-0000-0000-000000000021',
+      serviceDescription: 'Atendimento pedagógico',
+      plannedSessions: 4,
+      effectiveSessions: 2,
+      payment: null,
+      receipt: null,
+    },
   ];
+  refreshOverdue();
 }
 
 function pendingFor(month: string): Pending[] {
@@ -427,13 +500,16 @@ function summaryFor(month: string): Summary {
   };
 }
 
-function page(items: Charge[]): Page {
+function chargePage(items: Charge[], pageNumber: number, size: number): Page {
+  const totalItems = items.length;
+  const totalPages = totalItems ? Math.ceil(totalItems / size) : 0;
+  const start = pageNumber * size;
   return {
-    page: 0,
-    size: items.length || 5,
-    totalItems: items.length,
-    totalPages: items.length ? 1 : 0,
-    items: items.map((item) => ({
+    page: pageNumber,
+    size,
+    totalItems,
+    totalPages,
+    items: items.slice(start, start + size).map((item) => ({
       id: item.id,
       childId: item.childId,
       childName: item.childName,
@@ -455,6 +531,9 @@ export function setRefreshSessionValid(value: boolean) {
   refreshSessionValid = value;
 }
 export function resetDashboardMockState() {
+  resetMonthlyChargeMockState();
+}
+export function resetMonthlyChargeMockState() {
   disabledPending = new Set();
   seedCharges();
 }
@@ -569,7 +648,7 @@ export const handlers = [
       };
       const referenceMonth = plan.startDate.slice(0, 7);
       charges.push({
-        id: `00000000-0000-0000-0000-${String(charges.length + 100).padStart(12, '0')}`,
+        id: `00000000-0000-0000-0000-${String(charges.length + 99).padStart(12, '0')}`,
         childId: child.id,
         childName: child.name,
         referenceMonth,
@@ -843,6 +922,7 @@ export const handlers = [
     return HttpResponse.json(pendingFor(month));
   }),
   http.get('*/api/monthly-charges', ({ request }) => {
+    refreshOverdue();
     const params = new URL(request.url).searchParams;
     const month = params.get('month');
     const paidMonth = params.get('paidMonth');
@@ -862,11 +942,15 @@ export const handlers = [
       result.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     if (sort === 'paidOn,desc')
       result.sort((a, b) => (b.paidOn ?? '').localeCompare(a.paidOn ?? ''));
-    return HttpResponse.json(
-      page(result.slice(0, Number(params.get('size') ?? 20))),
+    const pageNumber = Math.max(0, Number(params.get('page') ?? 0) || 0);
+    const size = Math.min(
+      100,
+      Math.max(1, Number(params.get('size') ?? 20) || 20),
     );
+    return HttpResponse.json(chargePage(result, pageNumber, size));
   }),
   http.get('*/api/monthly-charges/:monthlyChargeId', ({ params }) => {
+    refreshOverdue();
     const charge = charges.find((item) => item.id === params.monthlyChargeId);
     return charge
       ? HttpResponse.json(charge)
@@ -879,46 +963,73 @@ export const handlers = [
   http.post(
     '*/api/service-plans/:servicePlanId/monthly-confirmations',
     async ({ params, request }) => {
-      const body = (await request.json()) as {
-        referenceMonth: string;
-        effectiveSessions: number;
-        totalAmount: { amount: string; currency: 'BRL' };
-      };
+      const body = (await request.json()) as MonthlyConfirmationInput;
+      const servicePlanId = String(params.servicePlanId);
+      const plan = servicePlans.find((item) => item.id === servicePlanId);
+      if (!plan)
+        return problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+      const validation = invalidMonthlyChargeResponse(body);
+      if (validation) return validation;
+      if (disabledPending.has(servicePlanId))
+        return problemResponse({
+          title: 'Conflict',
+          status: 409,
+          code: 'STATE_CONFLICT',
+        });
       disabledPending.add(String(params.servicePlanId));
+      const child = children.find((item) => item.id === plan.childId);
       const charge: Charge = {
         id: `00000000-0000-0000-0000-${String(charges.length + 100).padStart(12, '0')}`,
-        childId: '00000000-0000-0000-0000-000000000014',
-        childName: 'Davi Costa',
+        childId: plan.childId,
+        childName: child?.name ?? 'Criança',
         referenceMonth: body.referenceMonth,
         totalAmount: body.totalAmount,
-        dueDate: `${body.referenceMonth}-10`,
+        dueDate: dueDate(plan.startDate, body.referenceMonth),
         status: 'OPEN',
         overdue: false,
-        servicePlanId: String(params.servicePlanId),
-        serviceDescription: 'Atendimento psicopedagógico',
-        plannedSessions: body.effectiveSessions,
+        servicePlanId,
+        serviceDescription: plan.description,
+        plannedSessions: plan.plannedSessions,
         effectiveSessions: body.effectiveSessions,
         payment: null,
         receipt: null,
       };
+      refreshOverdue();
       charges.push(charge);
+      refreshOverdue();
       return HttpResponse.json(charge, { status: 201 });
     },
   ),
   http.post(
     '*/api/service-plans/:servicePlanId/monthly-pauses',
     async ({ params, request }) => {
-      const body = (await request.json()) as {
-        referenceMonth: string;
-        reason?: string;
-      };
-      disabledPending.add(String(params.servicePlanId));
+      const body = (await request.json()) as MonthlyPauseInput;
+      const servicePlanId = String(params.servicePlanId);
+      if (!servicePlans.some((item) => item.id === servicePlanId))
+        return problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+      if (disabledPending.has(servicePlanId))
+        return problemResponse({
+          title: 'Conflict',
+          status: 409,
+          code: 'STATE_CONFLICT',
+        });
+      const validation = invalidPauseResponse(body);
+      if (validation) return validation;
+      disabledPending.add(servicePlanId);
       return HttpResponse.json(
         {
           id: '00000000-0000-0000-0000-000000000099',
-          servicePlanId: String(params.servicePlanId),
+          servicePlanId,
           referenceMonth: body.referenceMonth,
-          reason: body.reason ?? null,
+          reason: body.reason || null,
           createdAt: '2026-08-03T12:00:00Z',
         },
         { status: 201 },
@@ -928,31 +1039,44 @@ export const handlers = [
   http.patch(
     '*/api/monthly-charges/:monthlyChargeId',
     async ({ params, request }) => {
-      const body = (await request.json()) as {
-        effectiveSessions: number;
-        totalAmount: { amount: string; currency: 'BRL' };
-      };
+      const body = (await request.json()) as MonthlyChargeUpdate;
       const charge = charges.find((item) => item.id === params.monthlyChargeId);
-      if (!charge || charge.status !== 'OPEN')
+      if (!charge)
+        return problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+      if (charge.status !== 'OPEN')
         return problemResponse({
           title: 'Conflict',
           status: 409,
           code: 'STATE_CONFLICT',
         });
-      charge.effectiveSessions = body.effectiveSessions;
-      charge.totalAmount = body.totalAmount;
+      const validation = invalidMonthlyChargeResponse(body);
+      if (validation) return validation;
+      if (body.effectiveSessions !== undefined)
+        charge.effectiveSessions = body.effectiveSessions;
+      if (body.totalAmount !== undefined) charge.totalAmount = body.totalAmount;
       return HttpResponse.json(charge);
     },
   ),
   http.post('*/api/monthly-charges/:monthlyChargeId/cancel', ({ params }) => {
     const charge = charges.find((item) => item.id === params.monthlyChargeId);
-    if (!charge || charge.status !== 'OPEN')
+    if (!charge)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    if (charge.status !== 'OPEN')
       return problemResponse({
         title: 'Conflict',
         status: 409,
         code: 'STATE_CONFLICT',
       });
     charge.status = 'CANCELED';
+    charge.overdue = false;
     return HttpResponse.json(charge);
   }),
   http.post(

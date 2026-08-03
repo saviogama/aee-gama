@@ -7,3 +7,5 @@ export type PendingMonthlyConfirmation =
   components['schemas']['PendingMonthlyConfirmation'];
 export type Money = components['schemas']['Money'];
 export type PaymentConfirmation = components['schemas']['PaymentConfirmation'];
+export type MonthlyChargeStatus = components['schemas']['MonthlyChargeStatus'];
+export type MonthlyChargePage = components['schemas']['MonthlyChargePage'];

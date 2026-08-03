@@ -540,6 +540,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MonthlyCharge"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
@@ -568,8 +570,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MonthlyPause"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -656,6 +662,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MonthlyCharge"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
@@ -678,6 +686,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MonthlyCharge"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
         "401":
@@ -1285,7 +1295,7 @@ components:
           type: integer
           minimum: 1
         totalAmount:
-          $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/ServicePlanAmount"
 
     MonthlyChargePage:
       allOf:
@@ -1342,7 +1352,7 @@ components:
           type: integer
           minimum: 1
         totalAmount:
-          $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/ServicePlanAmount"
 
     MonthlyPauseInput:
       type: object

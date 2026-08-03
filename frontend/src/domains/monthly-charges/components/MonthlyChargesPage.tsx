@@ -15,6 +15,7 @@ import {
   type ConfirmationValues,
   type PauseValues,
 } from '../utils/schemas';
+import { errorMessage, getFieldErrors, isConflict } from '../utils/errors';
 import type { PendingMonthlyConfirmation } from '../types/monthly-charge';
 
 function Failure({ retry }: { retry: () => void }) {
@@ -29,6 +30,28 @@ function Failure({ retry }: { retry: () => void }) {
       </button>
     </div>
   );
+}
+
+function MutationError({
+  error,
+  fallback,
+}: {
+  error: unknown;
+  fallback: string;
+}) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="status-error sm:col-span-2">
+      {isConflict(error)
+        ? 'Esta decisão já foi resolvida. Atualize a lista e tente novamente.'
+        : errorMessage(error, fallback)}
+    </p>
+  );
+}
+
+function FieldMessage({ error, field }: { error: unknown; field: string }) {
+  const match = getFieldErrors(error).find((item) => item.field === field);
+  return match ? <span className="field-error">{match.message}</span> : null;
 }
 
 function PendingDecision({
@@ -54,7 +77,6 @@ function PendingDecision({
     resolver: zodResolver(pauseSchema),
     defaultValues: { reason: '' },
   });
-  const error = confirm.error || pause.error;
 
   return (
     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
@@ -112,7 +134,6 @@ function PendingDecision({
             <input
               className="field-input"
               type="number"
-              min="1"
               {...confirmation.register('effectiveSessions', {
                 valueAsNumber: true,
               })}
@@ -122,6 +143,7 @@ function PendingDecision({
                 {confirmation.formState.errors.effectiveSessions.message}
               </span>
             )}
+            <FieldMessage error={confirm.error} field="effectiveSessions" />
           </label>
           <label className="field-label">
             Valor total
@@ -135,18 +157,17 @@ function PendingDecision({
                 {confirmation.formState.errors.amount.message}
               </span>
             )}
+            <FieldMessage error={confirm.error} field="totalAmount.amount" />
           </label>
-          {error && (
-            <p role="alert" className="status-error sm:col-span-2">
-              Não foi possível concluir a decisão. Tente novamente.
-            </p>
-          )}
+          <MutationError
+            error={confirm.error}
+            fallback="Não foi possível concluir a decisão. Tente novamente."
+          />
           <button
             type="submit"
             className="primary-button sm:col-span-2"
             disabled={confirm.isPending}
           >
-            {' '}
             {confirm.isPending ? 'Salvando…' : 'Confirmar e criar cobrança'}
           </button>
         </form>
@@ -166,11 +187,18 @@ function PendingDecision({
               className="field-input min-h-24"
               {...pauseForm.register('reason')}
             />
+            {pauseForm.formState.errors.reason && (
+              <span className="field-error">
+                {pauseForm.formState.errors.reason.message}
+              </span>
+            )}
+            <FieldMessage error={pause.error} field="reason" />
           </label>
-          {error && (
-            <p role="alert" className="status-error">
-              Não foi possível registrar a pausa. Tente novamente.
-            </p>
+          {pause.error && (
+            <MutationError
+              error={pause.error}
+              fallback="Não foi possível registrar a pausa. Tente novamente."
+            />
           )}
           <button
             type="submit"
@@ -186,20 +214,25 @@ function PendingDecision({
 }
 
 export function MonthlyChargesPage() {
-  const { month, servicePlanId } = useChargeMonth();
+  const { month, page, servicePlanId, previousMonth, nextMonth, selectPage } =
+    useChargeMonth();
   const [params, setParams] = useSearchParams();
-  const data = useMonthlyChargeList(month);
+  const data = useMonthlyChargeList(month, page);
   const [focused, setFocused] = useState(servicePlanId);
   const pendingItem = data.pending.data?.find(
     (item) => item.servicePlanId === focused,
   );
+
   useEffect(() => setFocused(servicePlanId), [servicePlanId]);
+
   function closeDecision() {
     setFocused(null);
     const next = new URLSearchParams(params);
     next.delete('servicePlanId');
     setParams(next, { replace: true });
   }
+
+  const totalPages = data.charges.data?.totalPages ?? 0;
 
   return (
     <div className="space-y-8">
@@ -220,22 +253,14 @@ export function MonthlyChargesPage() {
           <button
             type="button"
             className="secondary-button"
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              next.set('month', shift(month, -1));
-              setParams(next);
-            }}
+            onClick={previousMonth}
           >
             ← Mês anterior
           </button>
           <button
             type="button"
             className="secondary-button"
-            onClick={() => {
-              const next = new URLSearchParams(params);
-              next.set('month', shift(month, 1));
-              setParams(next);
-            }}
+            onClick={nextMonth}
           >
             Próximo mês →
           </button>
@@ -305,30 +330,49 @@ export function MonthlyChargesPage() {
             <Failure retry={() => void data.charges.refetch()} />
           </div>
         ) : data.charges.data?.items.length ? (
-          <div className="mt-3 grid gap-3">
-            {data.charges.data.items.map((charge) => (
-              <Link
-                key={charge.id}
-                to={`/admin/monthly-charges/${charge.id}?month=${month}`}
-                className="rounded-2xl border border-slate-200 bg-white p-4 hover:border-slate-900"
-              >
-                <div className="flex flex-wrap justify-between gap-2">
-                  <span className="font-semibold">{charge.childName}</span>
-                  <span>{formatMoney(charge.totalAmount)}</span>
-                </div>
-                <p className="mt-1 text-sm text-slate-500">
-                  Vencimento: {formatDate(charge.dueDate)} ·{' '}
-                  {charge.overdue
-                    ? 'Vencida'
-                    : charge.status === 'PAID'
-                      ? 'Paga'
-                      : charge.status === 'CANCELED'
-                        ? 'Cancelada'
-                        : 'Em aberto'}
-                </p>
-              </Link>
-            ))}
-          </div>
+          <>
+            <div className="mt-3 grid gap-3">
+              {data.charges.data.items.map((charge) => (
+                <Link
+                  key={charge.id}
+                  to={`/admin/monthly-charges/${charge.id}?month=${month}`}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 hover:border-slate-900"
+                >
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <span className="font-semibold">{charge.childName}</span>
+                    <span>{formatMoney(charge.totalAmount)}</span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Vencimento: {formatDate(charge.dueDate)} ·{' '}
+                    {statusLabel(charge.status, charge.overdue)}
+                  </p>
+                </Link>
+              ))}
+            </div>
+            {totalPages > 1 && (
+              <div className="mt-4 flex items-center justify-between gap-3 text-sm">
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={page === 0}
+                  onClick={() => selectPage(page - 1)}
+                >
+                  ← Anterior
+                </button>
+                <span aria-live="polite">
+                  Página {page + 1} de {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={page + 1 >= totalPages}
+                  onClick={() => selectPage(page + 1)}
+                >
+                  Próxima →
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <p className="mt-3 rounded-2xl border border-dashed border-slate-200 p-5 text-sm text-slate-500">
             Nenhuma cobrança neste mês.
@@ -339,8 +383,11 @@ export function MonthlyChargesPage() {
   );
 }
 
-function shift(month: string, amount: number) {
-  const [year, number] = month.split('-').map(Number);
-  const date = new Date(Date.UTC(year, number - 1 + amount, 1));
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+function statusLabel(status: 'OPEN' | 'PAID' | 'CANCELED', overdue: boolean) {
+  if (status === 'OPEN' && overdue) return 'Vencida';
+  return status === 'OPEN'
+    ? 'Em aberto'
+    : status === 'PAID'
+      ? 'Paga'
+      : 'Cancelada';
 }

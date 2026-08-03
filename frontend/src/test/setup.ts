@@ -4,6 +4,7 @@ import {
   resetAuthMockState,
   resetChildrenMockState,
   resetDashboardMockState,
+  resetMonthlyChargeMockState,
   resetServicePlanMockState,
 } from '@/shared/api/mocks/handlers';
 import { server } from '@/shared/api/mocks/server';
@@ -14,6 +15,7 @@ afterEach(() => {
   resetAuthMockState();
   resetChildrenMockState();
   resetDashboardMockState();
+  resetMonthlyChargeMockState();
   resetServicePlanMockState();
 });
 afterAll(() => server.close());

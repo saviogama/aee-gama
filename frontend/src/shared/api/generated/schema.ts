@@ -625,7 +625,7 @@ export interface components {
         };
         MonthlyChargeUpdate: {
             effectiveSessions?: number;
-            totalAmount?: components["schemas"]["Money"];
+            totalAmount?: components["schemas"]["ServicePlanAmount"];
         };
         MonthlyChargePage: components["schemas"]["PageMetadata"] & {
             items: components["schemas"]["MonthlyChargeSummary"][];
@@ -645,7 +645,7 @@ export interface components {
         MonthlyConfirmationInput: {
             referenceMonth: components["schemas"]["YearMonth"];
             effectiveSessions: number;
-            totalAmount: components["schemas"]["Money"];
+            totalAmount: components["schemas"]["ServicePlanAmount"];
         };
         MonthlyPauseInput: {
             referenceMonth: components["schemas"]["YearMonth"];
@@ -1441,6 +1441,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
             500: components["responses"]["InternalServerError"];
@@ -1471,7 +1472,9 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
             500: components["responses"]["InternalServerError"];
         };
     };
@@ -1558,6 +1561,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
             500: components["responses"]["InternalServerError"];
@@ -1584,6 +1588,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             500: components["responses"]["InternalServerError"];
         };

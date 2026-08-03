@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -20,6 +20,7 @@ import {
   type EditValues,
   type PaymentValues,
 } from '../utils/schemas';
+import { errorMessage, getFieldErrors, isConflict } from '../utils/errors';
 
 export function MonthlyChargeDetailPage() {
   const { monthlyChargeId = '' } = useParams();
@@ -35,7 +36,16 @@ export function MonthlyChargeDetailPage() {
     resolver: zodResolver(paymentSchema),
     defaultValues: { paidOn: businessToday() },
   });
+  const { reset } = editForm;
   const charge = query.data;
+
+  useEffect(() => {
+    if (!charge) return;
+    reset({
+      effectiveSessions: charge.effectiveSessions,
+      amount: charge.totalAmount.amount,
+    });
+  }, [charge, reset]);
 
   if (query.isLoading) return <p>Carregando cobrança…</p>;
   if (query.isError || !charge)
@@ -50,13 +60,15 @@ export function MonthlyChargeDetailPage() {
         </Link>
       </div>
     );
-  const editable = charge.status === 'OPEN';
-  const paymentResult = payment.data;
+
+  const visibleCharge = cancel.data ?? charge;
+  const editable = visibleCharge.status === 'OPEN' && !payment.data;
+  const overdue = visibleCharge.status === 'OPEN' && visibleCharge.overdue;
 
   return (
     <div className="space-y-6">
       <Link
-        to={`/admin/monthly-charges?month=${month || charge.referenceMonth}`}
+        to={`/admin/monthly-charges?month=${month || visibleCharge.referenceMonth}`}
         className="text-sm text-slate-500 underline"
       >
         ← Voltar para cobranças
@@ -65,43 +77,61 @@ export function MonthlyChargeDetailPage() {
         <p className="text-sm uppercase tracking-wide text-slate-500">
           Detalhe da cobrança
         </p>
-        <h1 className="mt-2 text-3xl font-semibold">{charge.childName}</h1>
+        <h1 className="mt-2 text-3xl font-semibold">
+          {visibleCharge.childName}
+        </h1>
         <p className="mt-2 text-slate-500">
-          Referência: {formatMonth(charge.referenceMonth)} ·{' '}
-          {charge.serviceDescription}
+          Referência: {formatMonth(visibleCharge.referenceMonth)} ·{' '}
+          {visibleCharge.serviceDescription}
         </p>
       </div>
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Info
           label="Sessões planejadas"
-          value={String(charge.plannedSessions)}
+          value={String(visibleCharge.plannedSessions)}
         />
         <Info
           label="Sessões efetivas"
-          value={String(charge.effectiveSessions)}
+          value={String(visibleCharge.effectiveSessions)}
         />
-        <Info label="Valor total" value={formatMoney(charge.totalAmount)} />
-        <Info label="Vencimento" value={formatDate(charge.dueDate)} />
+        <Info
+          label="Valor total"
+          value={formatMoney(visibleCharge.totalAmount)}
+        />
+        <Info label="Vencimento" value={formatDate(visibleCharge.dueDate)} />
         <Info
           label="Status"
-          value={charge.overdue ? 'Vencida' : statusLabel(charge.status)}
+          value={statusLabel(visibleCharge.status, overdue)}
         />
         <Info
           label="Pagamento"
           value={
-            charge.payment ? formatDate(charge.payment.paidOn) : 'Não recebido'
+            visibleCharge.payment
+              ? formatDate(visibleCharge.payment.paidOn)
+              : 'Não recebido'
           }
         />
       </section>
-      {charge.receipt && (
+      {visibleCharge.receipt && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-          Recibo gerado: {charge.receipt.receiptNumber}
+          Recibo gerado: {visibleCharge.receipt.receiptNumber}
         </div>
       )}
-      {paymentResult && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-          Pagamento confirmado em {formatDate(paymentResult.payment.paidOn)}.
-          Recibo {paymentResult.receipt.receiptNumber} gerado.
+      {payment.data && (
+        <div
+          role="status"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+        >
+          Pagamento confirmado em {formatDate(payment.data.payment.paidOn)}.
+          Recibo {payment.data.receipt.receiptNumber} gerado.
+        </div>
+      )}
+      {update.data && (
+        <div
+          role="status"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+        >
+          Cobrança atualizada com sucesso.
         </div>
       )}
       {editable && (
@@ -116,36 +146,39 @@ export function MonthlyChargeDetailPage() {
               <input
                 className="field-input"
                 type="number"
-                min="1"
-                defaultValue={charge.effectiveSessions}
                 {...editForm.register('effectiveSessions', {
                   valueAsNumber: true,
                 })}
               />
               {editForm.formState.errors.effectiveSessions && (
                 <span className="field-error">
-                  {String(
-                    editForm.formState.errors.effectiveSessions.message ?? '',
-                  )}
+                  {editForm.formState.errors.effectiveSessions.message}
                 </span>
               )}
+              <FieldMessage error={update.error} field="effectiveSessions" />
             </label>
             <label className="field-label">
               Valor total
               <input
                 className="field-input"
-                defaultValue={charge.totalAmount.amount}
+                inputMode="decimal"
                 {...editForm.register('amount')}
               />
               {editForm.formState.errors.amount && (
                 <span className="field-error">
-                  {String(editForm.formState.errors.amount.message ?? '')}
+                  {editForm.formState.errors.amount.message}
                 </span>
               )}
+              <FieldMessage error={update.error} field="totalAmount.amount" />
             </label>
-            {update.isError && (
+            {update.error && (
               <p role="alert" className="status-error sm:col-span-2">
-                Não foi possível atualizar a cobrança.
+                {isConflict(update.error)
+                  ? 'Esta cobrança mudou de estado. Atualize a página para continuar.'
+                  : errorMessage(
+                      update.error,
+                      'Não foi possível atualizar a cobrança.',
+                    )}
               </p>
             )}
             <button
@@ -189,19 +222,20 @@ export function MonthlyChargeDetailPage() {
                 <button
                   type="button"
                   className="rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white"
-                  onClick={() =>
-                    cancel.mutate(undefined, {
-                      onSuccess: () => setConfirmCancel(false),
-                    })
-                  }
+                  onClick={() => cancel.mutate()}
                   disabled={cancel.isPending}
                 >
                   {cancel.isPending ? 'Cancelando…' : 'Confirmar cancelamento'}
                 </button>
               </div>
-              {cancel.isError && (
+              {cancel.error && (
                 <p role="alert" className="status-error">
-                  Não foi possível cancelar a cobrança.
+                  {isConflict(cancel.error)
+                    ? 'A cobrança já foi paga ou cancelada. Atualize o detalhe.'
+                    : errorMessage(
+                        cancel.error,
+                        'Não foi possível cancelar a cobrança.',
+                      )}
                 </p>
               )}
             </div>
@@ -255,9 +289,14 @@ export function MonthlyChargeDetailPage() {
                 )}
               </p>
             )}
-            {payment.isError && (
+            {payment.error && (
               <p role="alert" className="status-error">
-                Não foi possível confirmar o pagamento.
+                {isConflict(payment.error)
+                  ? 'A cobrança já foi resolvida. Atualize o detalhe.'
+                  : errorMessage(
+                      payment.error,
+                      'Não foi possível confirmar o pagamento.',
+                    )}
               </p>
             )}
             <button
@@ -276,6 +315,11 @@ export function MonthlyChargeDetailPage() {
   );
 }
 
+function FieldMessage({ error, field }: { error: unknown; field: string }) {
+  const match = getFieldErrors(error).find((item) => item.field === field);
+  return match ? <span className="field-error">{match.message}</span> : null;
+}
+
 function Info({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -284,7 +328,9 @@ function Info({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-function statusLabel(status: 'OPEN' | 'PAID' | 'CANCELED') {
+
+function statusLabel(status: 'OPEN' | 'PAID' | 'CANCELED', overdue: boolean) {
+  if (status === 'OPEN' && overdue) return 'Vencida';
   return status === 'OPEN'
     ? 'Em aberto'
     : status === 'PAID'

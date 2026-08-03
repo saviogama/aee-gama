@@ -26,7 +26,16 @@ type Payment = NonNullable<
   operations['confirmMonthlyChargePayment']['responses'][201]['content']['application/json']
 >;
 
-export const money = (amount: string) => ({ amount, currency: 'BRL' as const });
+export type MonthlyConfirmationInput =
+  operations['confirmMonthlyService']['requestBody']['content']['application/json'];
+export type MonthlyPauseInput =
+  operations['pauseMonthlyService']['requestBody']['content']['application/json'];
+export type MonthlyChargeUpdateInput =
+  operations['updateMonthlyCharge']['requestBody']['content']['application/json'];
+export type MonthlyChargeListParams = NonNullable<
+  operations['listMonthlyCharges']['parameters']['query']
+>;
+export type MonthlyChargeAmount = MonthlyConfirmationInput['totalAmount'];
 
 export async function getPending(month: string): Promise<Pending> {
   return (
@@ -34,10 +43,14 @@ export async function getPending(month: string): Promise<Pending> {
   ).data;
 }
 
-export async function getCharges(month: string): Promise<Page> {
+export async function getCharges(
+  month: string,
+  page = 0,
+  size = 20,
+): Promise<Page> {
   return (
     await http.get<Page>('/monthly-charges', {
-      params: { page: 0, size: 100, month },
+      params: { page, size, month },
     })
   ).data;
 }
@@ -48,11 +61,7 @@ export async function getCharge(id: string): Promise<Charge> {
 
 export async function confirmService(
   servicePlanId: string,
-  input: {
-    referenceMonth: string;
-    effectiveSessions: number;
-    totalAmount: { amount: string; currency: 'BRL' };
-  },
+  input: MonthlyConfirmationInput,
 ): Promise<CreatedCharge> {
   return (
     await http.post<CreatedCharge>(
@@ -64,7 +73,7 @@ export async function confirmService(
 
 export async function pauseService(
   servicePlanId: string,
-  input: { referenceMonth: string; reason?: string },
+  input: MonthlyPauseInput,
 ): Promise<Pause> {
   return (
     await http.post<Pause>(
@@ -76,10 +85,7 @@ export async function pauseService(
 
 export async function updateCharge(
   id: string,
-  input: {
-    effectiveSessions: number;
-    totalAmount: { amount: string; currency: 'BRL' };
-  },
+  input: MonthlyChargeUpdateInput,
 ): Promise<UpdatedCharge> {
   return (await http.patch<UpdatedCharge>(`/monthly-charges/${id}`, input))
     .data;
@@ -92,7 +98,7 @@ export async function cancelCharge(id: string): Promise<CanceledCharge> {
 
 export async function confirmPayment(
   id: string,
-  input: { paidOn: string; irreversibleConfirmation: true },
+  input: operations['confirmMonthlyChargePayment']['requestBody']['content']['application/json'],
 ): Promise<Payment> {
   return (await http.post<Payment>(`/monthly-charges/${id}/payment`, input))
     .data;
