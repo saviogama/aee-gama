@@ -101,7 +101,12 @@ export function MonthlyChargeDetailPage() {
       </section>
       {visibleCharge.receipt && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
-          Recibo gerado: {visibleCharge.receipt.receiptNumber}
+          <Link
+            className="underline"
+            to={`/admin/receipts/${visibleCharge.receipt.id}`}
+          >
+            Recibo gerado: {visibleCharge.receipt.receiptNumber}
+          </Link>
         </div>
       )}
       {payment.data && (
@@ -109,8 +114,13 @@ export function MonthlyChargeDetailPage() {
           role="status"
           className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
         >
-          Pagamento confirmado em {formatDate(payment.data.payment.paidOn)}.
-          Recibo {payment.data.receipt.receiptNumber} gerado.
+          Pagamento confirmado em {formatDate(payment.data.payment.paidOn)}.{' '}
+          <Link
+            className="underline"
+            to={`/admin/receipts/${payment.data.receipt.id}`}
+          >
+            Recibo {payment.data.receipt.receiptNumber} gerado.
+          </Link>
         </div>
       )}
       {update.data && (

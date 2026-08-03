@@ -7,6 +7,8 @@ import {
   resetMonthlyChargeMockState,
   resetServicePlanMockState,
   setRefreshSessionValid,
+  setReceiptMockDelay,
+  setReceiptPdfFailure,
   unexpectedServerError,
 } from './handlers';
 import { server } from './server';
@@ -408,6 +410,80 @@ describe('dashboard and monthly-charge network mocks', () => {
       { method: 'POST' },
     );
     expect(missing.status).toBe(404);
+  });
+});
+
+describe('receipt network mocks', () => {
+  afterEach(() => {
+    server.resetHandlers();
+    resetMonthlyChargeMockState();
+  });
+
+  it('returns a stable immutable snapshot and repeated PDF bytes', async () => {
+    const first = await fetch('http://localhost:8080/api/receipts/receipt-003');
+    expect(first.status).toBe(200);
+    const firstReceipt = await first.json();
+    expect(firstReceipt).toMatchObject({
+      receiptNumber: 'REC-003',
+      childName: 'Carla Alves',
+      professional: {
+        name: 'Clínica AEE Desenvolvimento',
+        registration: 'CREFITO-12345',
+      },
+    });
+
+    const changed = await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000013',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Carla Atualizada',
+          birthDate: '2017-01-31',
+          guardian: { name: 'Responsável Atualizado', phone: '11977776666' },
+        }),
+      },
+    );
+    expect(changed.status).toBe(200);
+
+    const second = await fetch(
+      'http://localhost:8080/api/receipts/receipt-003',
+    );
+    await expect(second.json()).resolves.toMatchObject({
+      receiptNumber: 'REC-003',
+      childName: 'Carla Alves',
+      guardianName: 'Paula Alves',
+    });
+
+    const firstPdf = await fetch(
+      'http://localhost:8080/api/receipts/receipt-003/pdf',
+    );
+    const secondPdf = await fetch(
+      'http://localhost:8080/api/receipts/receipt-003/pdf',
+    );
+    expect(firstPdf.status).toBe(200);
+    expect(firstPdf.headers.get('content-type')).toContain('application/pdf');
+    expect(await firstPdf.arrayBuffer()).toEqual(await secondPdf.arrayBuffer());
+  });
+
+  it('supports unavailable, delayed, and PDF failure scenarios', async () => {
+    setReceiptMockDelay(10);
+    const delayed = await fetch(
+      'http://localhost:8080/api/receipts/receipt-003',
+    );
+    expect(delayed.status).toBe(200);
+
+    const missing = await fetch(
+      'http://localhost:8080/api/receipts/receipt-missing',
+    );
+    expect(missing.status).toBe(404);
+
+    setReceiptPdfFailure(true);
+    const failedPdf = await fetch(
+      'http://localhost:8080/api/receipts/receipt-003/pdf',
+    );
+    expect(failedPdf.status).toBe(500);
+    await expect(failedPdf.json()).resolves.toEqual(unexpectedServerError);
   });
 });
 

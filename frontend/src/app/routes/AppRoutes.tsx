@@ -11,6 +11,7 @@ import {
   ChildNewPage,
 } from '@/domains/children';
 import { ServicePlanDetailPage } from '@/domains/service-plans';
+import { ReceiptPage } from '@/domains/receipts';
 import { useAuthStore } from '@/domains/auth/store/auth-store';
 
 function ProtectedAdminRoute() {
@@ -51,6 +52,7 @@ export function AppRoutes() {
             path="monthly-charges/:monthlyChargeId"
             element={<MonthlyChargeDetailPage />}
           />
+          <Route path="receipts/:receiptId" element={<ReceiptPage />} />
           <Route path="children" element={<ChildListPage />} />
           <Route path="children/new" element={<ChildNewPage />} />
           <Route path="children/:childId" element={<ChildDetailPage />} />

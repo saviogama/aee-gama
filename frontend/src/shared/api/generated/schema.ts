@@ -682,7 +682,9 @@ export interface components {
             receipt: components["schemas"]["Receipt"];
         };
         ReceiptSummary: {
+            /** @description Opaque receipt route/API token. Never display as receipt content. */
             id: string;
+            /** @description Random immutable receipt identifier displayed to the administrator. */
             receiptNumber: string;
         };
         Receipt: components["schemas"]["ReceiptSummary"] & {
@@ -695,14 +697,15 @@ export interface components {
             /** Format: date */
             paidOn: string;
             professional: components["schemas"]["ProfessionalSnapshot"];
+            /** @description Optional signature image. When absent, render the professional name as the typed signature. */
             signatureImageUrl?: string | null;
         };
-        /**
-         * @description Immutable backend-defined snapshot of the business or professional
-         *     identification printed on the receipt.
-         */
+        /** @description Immutable business or professional identification snapshot printed on the receipt. */
         ProfessionalSnapshot: {
-            [key: string]: unknown;
+            /** @description Immutable business or professional display name and typed signature fallback. */
+            name: string;
+            /** @description Optional immutable professional or business registration identifier. */
+            registration?: string | null;
         };
         DashboardSummary: {
             month: components["schemas"]["YearMonth"];

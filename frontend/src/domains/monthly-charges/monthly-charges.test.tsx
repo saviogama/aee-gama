@@ -105,10 +105,26 @@ describe('monthly-charge destination workflows', () => {
       'Recibo REC-002 gerado.',
     );
     expect(
+      screen.getByRole('link', { name: 'Recibo REC-002 gerado.' }),
+    ).toHaveAttribute(
+      'href',
+      '/admin/receipts/receipt-00000000-0000-0000-0000-000000000002',
+    );
+    expect(
       screen.queryByRole('button', {
         name: 'Confirmar irreversivelmente o recebimento integral',
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it('links an existing paid charge to its immutable receipt', async () => {
+    renderApplication(
+      '/admin/monthly-charges/00000000-0000-0000-0000-000000000003?month=2026-08',
+    );
+    await screen.findByRole('heading', { name: 'Carla Alves' });
+    expect(
+      await screen.findByRole('link', { name: 'Recibo gerado: REC-003' }),
+    ).toHaveAttribute('href', '/admin/receipts/receipt-003');
   });
 
   it('confirms a past payment date', async () => {

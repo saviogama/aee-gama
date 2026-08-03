@@ -1432,8 +1432,10 @@ components:
       properties:
         id:
           type: string
+          description: Opaque receipt route/API token. Never display as receipt content.
         receiptNumber:
           type: string
+          description: Random immutable receipt identifier displayed to the administrator.
 
     Receipt:
       allOf:
@@ -1472,13 +1474,24 @@ components:
                 - type: string
                   format: uri
                 - type: "null"
+              description: Optional signature image. When absent, render the professional name as the typed signature.
 
     ProfessionalSnapshot:
       type: object
-      additionalProperties: true
-      description: |
-        Immutable backend-defined snapshot of the business or professional
-        identification printed on the receipt.
+      additionalProperties: false
+      required: [name]
+      description: Immutable business or professional identification snapshot printed on the receipt.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          description: Immutable business or professional display name and typed signature fallback.
+        registration:
+          anyOf:
+            - type: string
+              minLength: 1
+            - type: "null"
+          description: Optional immutable professional or business registration identifier.
 
     DashboardSummary:
       type: object

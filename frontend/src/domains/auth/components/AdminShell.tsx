@@ -8,7 +8,7 @@ export function AdminShell() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="border-b border-slate-200 bg-white print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
           <div>
             <p className="text-sm font-medium tracking-wide text-slate-500">
@@ -32,7 +32,7 @@ export function AdminShell() {
         </div>
       </header>
       <nav
-        className="border-b border-slate-200 bg-white"
+        className="border-b border-slate-200 bg-white print:hidden"
         aria-label="Navegação principal"
       >
         <div className="mx-auto flex max-w-6xl gap-4 px-6 py-3 text-sm">
@@ -47,7 +47,7 @@ export function AdminShell() {
           </Link>
         </div>
       </nav>
-      <main className="mx-auto max-w-6xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-6 py-10 print:max-w-none print:px-0 print:py-0">
         <Outlet />
       </main>
     </div>

@@ -23,6 +23,7 @@ type MonthlyPauseInput = components['schemas']['MonthlyPauseInput'];
 type MonthlyChargeUpdate = components['schemas']['MonthlyChargeUpdate'];
 type PaymentInput = components['schemas']['PaymentInput'];
 type PaymentConfirmation = components['schemas']['PaymentConfirmation'];
+type Receipt = components['schemas']['Receipt'];
 
 const admin: Admin = { username: 'admin' };
 const MOCK_BUSINESS_DATE = '2026-08-03';
@@ -35,6 +36,9 @@ let servicePlans: ServicePlan[] = [];
 let publicLinkVersion = 0;
 let paymentDelayMs = 0;
 let processingPayments = new Set<string>();
+let receipts = new Map<string, Receipt>();
+let receiptDelayMs = 0;
+let receiptPdfFailure = false;
 
 export const unexpectedServerError: Problem = {
   title: 'Unexpected server error',
@@ -552,6 +556,48 @@ function chargePage(items: Charge[], pageNumber: number, size: number): Page {
   };
 }
 
+function receiptSnapshot(
+  charge: Charge,
+  paidOn = charge.paidOn ?? MOCK_BUSINESS_DATE,
+): Receipt {
+  const guardianName =
+    charge.childName === 'Ana Souza'
+      ? 'Mariana Souza'
+      : charge.childName === 'Bruno Lima'
+        ? 'Rafael Lima'
+        : 'Paula Alves';
+  return {
+    id: charge.receipt?.id ?? `receipt-${charge.id}`,
+    receiptNumber:
+      charge.receipt?.receiptNumber ?? `REC-${charge.id.slice(-3)}`,
+    childName: charge.childName,
+    guardianName,
+    referenceMonth: charge.referenceMonth,
+    effectiveSessions: charge.effectiveSessions,
+    serviceDescription: charge.serviceDescription,
+    amount: charge.totalAmount,
+    paidOn,
+    professional: {
+      name: 'Clínica AEE Desenvolvimento',
+      registration: 'CREFITO-12345',
+    },
+    signatureImageUrl: null,
+  };
+}
+
+function seedReceipts() {
+  receipts = new Map();
+  const paidCharge = charges.find(
+    (charge) => charge.id === '00000000-0000-0000-0000-000000000003',
+  );
+  if (paidCharge?.receipt) {
+    receipts.set(
+      paidCharge.receipt.id,
+      receiptSnapshot(paidCharge, '2026-08-02'),
+    );
+  }
+}
+
 export function resetAuthMockState() {
   refreshSessionValid = false;
   accessTokenVersion = 0;
@@ -566,10 +612,19 @@ export function resetMonthlyChargeMockState() {
   disabledPending = new Set();
   paymentDelayMs = 0;
   processingPayments = new Set();
+  receiptDelayMs = 0;
+  receiptPdfFailure = false;
   seedCharges();
+  seedReceipts();
 }
 export function setPaymentMockDelay(milliseconds: number) {
   paymentDelayMs = Math.max(0, milliseconds);
+}
+export function setReceiptMockDelay(milliseconds: number) {
+  receiptDelayMs = Math.max(0, milliseconds);
+}
+export function setReceiptPdfFailure(value: boolean) {
+  receiptPdfFailure = value;
 }
 
 export function resetChildrenMockState() {
@@ -583,6 +638,7 @@ export function resetServicePlanMockState() {
 seedCharges();
 seedChildren();
 seedServicePlans();
+seedReceipts();
 
 export const handlers = [
   http.get('*/api/health', () => HttpResponse.json({ status: 'ok' })),
@@ -1149,25 +1205,47 @@ export const handlers = [
         id: `receipt-${charge.id}`,
         receiptNumber: `REC-${charge.id.slice(-3)}`,
       };
+      const receipt = receiptSnapshot(charge, paidOn);
+      receipts.set(receipt.id, receipt);
       const result: PaymentConfirmation = {
         monthlyCharge: charge,
         payment: charge.payment,
-        receipt: {
-          id: charge.receipt.id,
-          receiptNumber: charge.receipt.receiptNumber,
-          childName: charge.childName,
-          guardianName: 'Responsável',
-          referenceMonth: charge.referenceMonth,
-          effectiveSessions: charge.effectiveSessions,
-          serviceDescription: charge.serviceDescription,
-          amount: charge.totalAmount,
-          paidOn,
-          professional: {},
-          signatureImageUrl: null,
-        },
+        receipt,
       };
       processingPayments.delete(chargeId);
       return HttpResponse.json(result, { status: 201 });
     },
   ),
+  http.get('*/api/receipts/:receiptId', async ({ params }) => {
+    if (receiptDelayMs) await delay(receiptDelayMs);
+    const receipt = receipts.get(String(params.receiptId));
+    return receipt
+      ? HttpResponse.json(receipt)
+      : problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+  }),
+  http.get('*/api/receipts/:receiptId/pdf', async ({ params }) => {
+    if (receiptDelayMs) await delay(receiptDelayMs);
+    const receipt = receipts.get(String(params.receiptId));
+    if (!receipt)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    if (receiptPdfFailure) return problemResponse(unexpectedServerError);
+    return new HttpResponse(
+      `%PDF-1.4\n% Mock PDF for ${receipt.receiptNumber}\n`,
+      {
+        status: 200,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': `attachment; filename="${receipt.receiptNumber}.pdf"`,
+        },
+      },
+    );
+  }),
 ];
