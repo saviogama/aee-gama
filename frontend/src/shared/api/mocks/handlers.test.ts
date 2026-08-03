@@ -4,6 +4,7 @@ import {
   resetAuthMockState,
   resetChildrenMockState,
   resetDashboardMockState,
+  resetServicePlanMockState,
   setRefreshSessionValid,
   unexpectedServerError,
 } from './handlers';
@@ -270,5 +271,115 @@ describe('children network mocks', () => {
       { method: 'POST' },
     );
     expect(archived.status).toBe(200);
+  });
+});
+
+describe('service-plan network mocks', () => {
+  afterEach(() => {
+    server.resetHandlers();
+    resetChildrenMockState();
+    resetDashboardMockState();
+    resetServicePlanMockState();
+  });
+
+  it('lists non-archived and archived plan history separately', async () => {
+    const history = await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000012/service-plans?archived=false',
+    );
+    expect(history.status).toBe(200);
+    await expect(history.json()).resolves.toMatchObject({
+      totalItems: 1,
+      items: [{ status: 'ENDED' }],
+    });
+
+    const archived = await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000013/service-plans?archived=true',
+    );
+    expect(archived.status).toBe(200);
+    await expect(archived.json()).resolves.toMatchObject({
+      totalItems: 1,
+      items: [{ status: 'ARCHIVED' }],
+    });
+  });
+
+  it('creates the first charge and rejects a second active plan', async () => {
+    const input = {
+      description: 'Apoio de leitura',
+      startDate: '2026-01-31',
+      endMonth: '2026-02',
+      plannedSessions: 3,
+      defaultMonthlyAmount: { amount: '500.00', currency: 'BRL' },
+    };
+    const created = await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000012/service-plans',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+    );
+    expect(created.status).toBe(201);
+    const plan = await created.json();
+    expect(plan).toMatchObject({ endDate: '2026-02-28', dueDay: 31 });
+
+    const charges = await fetch(
+      'http://localhost:8080/api/monthly-charges?size=20',
+    );
+    await charges.json();
+    const detail = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000103',
+    );
+    await expect(detail.json()).resolves.toMatchObject({
+      servicePlanId: plan.id,
+    });
+
+    const conflict = await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000012/service-plans',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+    );
+    expect(conflict.status).toBe(409);
+  });
+
+  it('updates future defaults, preserves charges, cancels recurrence, and archives history', async () => {
+    const before = await fetch(
+      'http://localhost:8080/api/monthly-charges?month=2026-08',
+    );
+    const beforeBody = await before.json();
+    const update = await fetch(
+      'http://localhost:8080/api/service-plans/00000000-0000-0000-0000-000000000021',
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          description: 'Atendimento pedagógico atualizado',
+          endMonth: '2026-11',
+          plannedSessions: 5,
+          defaultMonthlyAmount: { amount: '900.00', currency: 'BRL' },
+        }),
+      },
+    );
+    expect(update.status).toBe(200);
+    const canceled = await fetch(
+      'http://localhost:8080/api/service-plans/00000000-0000-0000-0000-000000000021/cancel',
+      { method: 'POST' },
+    );
+    expect(canceled.status).toBe(200);
+    const after = await fetch(
+      'http://localhost:8080/api/monthly-charges?month=2026-08',
+    );
+    await expect(after.json()).resolves.toEqual(beforeBody);
+
+    const archived = await fetch(
+      'http://localhost:8080/api/service-plans/00000000-0000-0000-0000-000000000021/archive',
+      { method: 'POST' },
+    );
+    expect(archived.status).toBe(200);
+    await expect(archived.json()).resolves.toMatchObject({
+      status: 'ARCHIVED',
+    });
   });
 });

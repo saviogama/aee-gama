@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ChildForm } from './ChildForm';
 import { PublicLinkPanel } from './PublicLinkPanel';
+import { ServicePlanSection } from '@/domains/service-plans';
 import {
   useArchiveChild,
   useChild,
@@ -87,16 +88,11 @@ export function ChildDetailPage() {
       </div>
       <section className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm text-slate-500">Plano de serviço</p>
-          <p className="mt-2 font-semibold">
-            {current.currentServicePlan ? 'Plano ativo' : 'Sem plano ativo'}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-500">Telefone do responsável</p>
           <p className="mt-2 font-semibold">{current.guardian.phone}</p>
         </div>
       </section>
+      <ServicePlanSection childId={childId} readOnly={archived} />
       {!editing ? (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -25,6 +25,7 @@ its future monthly defaults without changing existing monthly charges.
 ## API Operations
 
 - `createServicePlan`
+- `listServicePlans`
 - `getCurrentServicePlan`
 - `getServicePlan`
 - `updateServicePlan`
@@ -48,7 +49,9 @@ The due-day anchor is derived from the start date and is not manually entered.
 - A child may have at most one active service plan.
 - The first monthly charge is created immediately with the service plan.
 - Planned sessions must be at least one.
+- The default monthly amount must be greater than zero.
 - When an end month is provided, the UI must not allow an arbitrary end day.
+- The end month must not precede the start month.
 - Display the derived final date before submission.
 - Display the derived due-date rule before submission.
 
@@ -64,6 +67,7 @@ The due-day anchor is derived from the start date and is not manually entered.
 - Allow changing planned sessions and default monthly amount for future months.
 - Existing monthly charges must remain unchanged.
 - Allow editing description and end month while the service plan is active.
+- The start date and due-day anchor are immutable after creation.
 - Clearly explain when a change affects only future monthly charges.
 
 ### Cancellation And Archive
@@ -72,6 +76,8 @@ The due-day anchor is derived from the start date and is not manually entered.
 - Existing open, overdue, paid, or canceled charges remain unchanged.
 - Cancellation is an explicit confirmed action.
 - Archiving hides a completed or canceled plan without deleting history.
+- Ended and canceled plans remain discoverable through service-plan history until
+  archived; archived plans are hidden from the default history view.
 
 ## Mock Scenarios
 

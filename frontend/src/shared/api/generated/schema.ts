@@ -205,7 +205,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["listServicePlans"];
         put?: never;
         post: operations["createServicePlan"];
         delete?: never;
@@ -559,7 +559,18 @@ export interface components {
              */
             endMonth?: components["schemas"]["YearMonth"] | null;
             plannedSessions: number;
-            defaultMonthlyAmount: components["schemas"]["Money"];
+            defaultMonthlyAmount: components["schemas"]["ServicePlanAmount"];
+        };
+        ServicePlanUpdateInput: {
+            description: string;
+            /**
+             * @description Optional final month. It must not precede the immutable start month.
+             *     The backend derives the final date using the start-day anchor or the
+             *     month's last valid day.
+             */
+            endMonth?: components["schemas"]["YearMonth"] | null;
+            plannedSessions: number;
+            defaultMonthlyAmount: components["schemas"]["ServicePlanAmount"];
         };
         ServicePlanSummary: {
             /** Format: uuid */
@@ -576,6 +587,15 @@ export interface components {
             plannedSessions: number;
             defaultMonthlyAmount: components["schemas"]["Money"];
             dueDay: number;
+        };
+        ServicePlanPage: components["schemas"]["PageMetadata"] & {
+            items: components["schemas"]["ServicePlan"][];
+        };
+        ServicePlanAmount: {
+            /** @description Positive BRL amount with exactly two decimal places. */
+            amount: string;
+            /** @constant */
+            currency: "BRL";
         };
         /** @enum {string} */
         MonthlyChargeStatus: "OPEN" | "PAID" | "CANCELED";
@@ -1178,6 +1198,36 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
+    listServicePlans: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                size?: components["parameters"]["Size"];
+                /** @description When false, return non-archived plans; when true, return archived plans only. */
+                archived?: boolean;
+            };
+            header?: never;
+            path: {
+                childId: components["parameters"]["ChildId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service plans for the child */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePlanPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
+        };
+    };
     createServicePlan: {
         parameters: {
             query?: never;
@@ -1202,8 +1252,11 @@ export interface operations {
                     "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     getCurrentServicePlan: {
@@ -1226,7 +1279,9 @@ export interface operations {
                     "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     getServicePlan: {
@@ -1249,7 +1304,9 @@ export interface operations {
                     "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     updateServicePlan: {
@@ -1263,7 +1320,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ServicePlanInput"];
+                "application/json": components["schemas"]["ServicePlanUpdateInput"];
             };
         };
         responses: {
@@ -1276,7 +1333,11 @@ export interface operations {
                     "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     cancelServicePlan: {
@@ -1299,7 +1360,10 @@ export interface operations {
                     "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     archiveServicePlan: {
@@ -1322,6 +1386,10 @@ export interface operations {
                     "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     listPendingMonthlyConfirmations: {

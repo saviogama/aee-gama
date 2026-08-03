@@ -13,6 +13,10 @@ type Summary = components['schemas']['DashboardSummary'];
 type Page = components['schemas']['MonthlyChargePage'];
 type Child = components['schemas']['ChildDetails'];
 type ChildInput = components['schemas']['ChildInput'];
+type ServicePlan = components['schemas']['ServicePlan'];
+type ServicePlanInput = components['schemas']['ServicePlanInput'];
+type ServicePlanUpdateInput = components['schemas']['ServicePlanUpdateInput'];
+type ServicePlanPage = components['schemas']['ServicePlanPage'];
 
 const admin: Admin = { username: 'admin' };
 let refreshSessionValid = false;
@@ -20,6 +24,7 @@ let accessTokenVersion = 0;
 let disabledPending = new Set<string>();
 let charges: Charge[] = [];
 let children: Child[] = [];
+let servicePlans: ServicePlan[] = [];
 let publicLinkVersion = 0;
 
 export const unexpectedServerError: Problem = {
@@ -143,6 +148,155 @@ function childPage(items: Child[], pageNumber: number, size: number) {
       currentServicePlan: child.currentServicePlan,
     })),
   };
+}
+
+function monthEndDate(startDate: string, endMonth: string | null | undefined) {
+  if (!endMonth) return null;
+  const day = Number(startDate.slice(-2));
+  const [year, month] = endMonth.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return `${endMonth}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
+function dueDate(startDate: string, referenceMonth: string) {
+  const day = Number(startDate.slice(-2));
+  const [year, month] = referenceMonth.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month, 0));
+  const lastDay = new Date(
+    Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+}
+
+function planFixture(input: {
+  id: string;
+  childId: string;
+  description: string;
+  status: ServicePlan['status'];
+  startDate: string;
+  endMonth: string | null;
+  plannedSessions: number;
+  amount: string;
+}): ServicePlan {
+  return {
+    id: input.id,
+    childId: input.childId,
+    description: input.description,
+    status: input.status,
+    startDate: input.startDate,
+    endDate: monthEndDate(input.startDate, input.endMonth),
+    plannedSessions: input.plannedSessions,
+    defaultMonthlyAmount: money(input.amount),
+    dueDay: Number(input.startDate.slice(-2)),
+  };
+}
+
+function seedServicePlans() {
+  servicePlans = [
+    planFixture({
+      id: '00000000-0000-0000-0000-000000000021',
+      childId: '00000000-0000-0000-0000-000000000011',
+      description: 'Atendimento pedagógico',
+      status: 'ACTIVE',
+      startDate: '2026-01-31',
+      endMonth: '2026-12',
+      plannedSessions: 4,
+      amount: '850.00',
+    }),
+    planFixture({
+      id: '00000000-0000-0000-0000-000000000022',
+      childId: '00000000-0000-0000-0000-000000000012',
+      description: 'Acompanhamento escolar',
+      status: 'ENDED',
+      startDate: '2025-01-31',
+      endMonth: '2025-12',
+      plannedSessions: 4,
+      amount: '700.00',
+    }),
+    planFixture({
+      id: '00000000-0000-0000-0000-000000000023',
+      childId: '00000000-0000-0000-0000-000000000013',
+      description: 'Atendimento clínico',
+      status: 'CANCELED',
+      startDate: '2026-01-31',
+      endMonth: null,
+      plannedSessions: 4,
+      amount: '900.00',
+    }),
+    planFixture({
+      id: '00000000-0000-0000-0000-000000000024',
+      childId: '00000000-0000-0000-0000-000000000014',
+      description: 'Atendimento psicopedagógico',
+      status: 'ACTIVE',
+      startDate: '2026-07-12',
+      endMonth: null,
+      plannedSessions: 4,
+      amount: '780.00',
+    }),
+    planFixture({
+      id: '00000000-0000-0000-0000-000000000025',
+      childId: '00000000-0000-0000-0000-000000000013',
+      description: 'Plano arquivado',
+      status: 'ARCHIVED',
+      startDate: '2025-01-31',
+      endMonth: '2025-06',
+      plannedSessions: 3,
+      amount: '600.00',
+    }),
+  ];
+}
+
+function servicePlanPage(
+  items: ServicePlan[],
+  pageNumber: number,
+  size: number,
+): ServicePlanPage {
+  const totalItems = items.length;
+  const totalPages = totalItems ? Math.ceil(totalItems / size) : 0;
+  const start = pageNumber * size;
+  return {
+    page: pageNumber,
+    size,
+    totalItems,
+    totalPages,
+    items: items.slice(start, start + size),
+  };
+}
+
+function invalidServicePlanResponse(
+  body: Partial<ServicePlanInput | ServicePlanUpdateInput>,
+) {
+  const fieldErrors = [
+    !body.description?.trim() && {
+      field: 'description',
+      message: 'Informe a descrição do plano.',
+    },
+    'startDate' in body &&
+      !body.startDate?.trim() && {
+        field: 'startDate',
+        message: 'Informe a data de início.',
+      },
+    !body.plannedSessions || body.plannedSessions < 1
+      ? {
+          field: 'plannedSessions',
+          message: 'Planeje pelo menos uma sessão.',
+        }
+      : false,
+    !body.defaultMonthlyAmount?.amount && {
+      field: 'defaultMonthlyAmount',
+      message: 'Informe um valor mensal positivo.',
+    },
+    body.defaultMonthlyAmount?.amount === '0.00' && {
+      field: 'defaultMonthlyAmount',
+      message: 'Informe um valor mensal positivo.',
+    },
+  ].filter((item): item is { field: string; message: string } => Boolean(item));
+  return problemResponse({
+    title: 'Validation failed',
+    status: 422,
+    code: 'VALIDATION_ERROR',
+    fieldErrors,
+  });
 }
 
 function invalidChildResponse(body: Partial<ChildInput>) {
@@ -309,8 +463,13 @@ export function resetChildrenMockState() {
   seedChildren();
 }
 
+export function resetServicePlanMockState() {
+  seedServicePlans();
+}
+
 seedCharges();
 seedChildren();
+seedServicePlans();
 
 export const handlers = [
   http.get('*/api/health', () => HttpResponse.json({ status: 'ok' })),
@@ -340,6 +499,195 @@ export const handlers = [
       ? problemResponse(unauthorized)
       : HttpResponse.json(admin),
   ),
+  http.get('*/api/children/:childId/service-plans', ({ params, request }) => {
+    const child = children.find((item) => item.id === params.childId);
+    if (!child)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    const query = new URL(request.url).searchParams;
+    const archived = query.get('archived') === 'true';
+    const pageNumber = Number(query.get('page') ?? 0);
+    const size = Number(query.get('size') ?? 20);
+    const result = servicePlans.filter(
+      (plan) =>
+        plan.childId === child.id &&
+        (archived ? plan.status === 'ARCHIVED' : plan.status !== 'ARCHIVED'),
+    );
+    return HttpResponse.json(servicePlanPage(result, pageNumber, size));
+  }),
+  http.post(
+    '*/api/children/:childId/service-plans',
+    async ({ params, request }) => {
+      const child = children.find((item) => item.id === params.childId);
+      if (!child)
+        return problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+      const body = (await request.json()) as ServicePlanInput;
+      if (
+        !body.description?.trim() ||
+        !body.startDate?.trim() ||
+        !body.plannedSessions ||
+        body.plannedSessions < 1 ||
+        !/^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/.test(
+          body.defaultMonthlyAmount?.amount ?? '',
+        ) ||
+        (body.endMonth && body.endMonth < body.startDate.slice(0, 7))
+      )
+        return invalidServicePlanResponse(body);
+      if (
+        servicePlans.some(
+          (plan) => plan.childId === child.id && plan.status === 'ACTIVE',
+        )
+      )
+        return problemResponse({
+          title: 'Conflict',
+          status: 409,
+          code: 'ACTIVE_SERVICE_PLAN_CONFLICT',
+        });
+      const id = `00000000-0000-0000-0000-${String(servicePlans.length + 100).padStart(12, '0')}`;
+      const plan = planFixture({
+        id,
+        childId: child.id,
+        description: body.description.trim(),
+        status: 'ACTIVE',
+        startDate: body.startDate.trim(),
+        endMonth: body.endMonth ?? null,
+        plannedSessions: body.plannedSessions,
+        amount: body.defaultMonthlyAmount.amount,
+      });
+      servicePlans.push(plan);
+      child.currentServicePlan = {
+        id: plan.id,
+        description: plan.description,
+        status: plan.status,
+      };
+      const referenceMonth = plan.startDate.slice(0, 7);
+      charges.push({
+        id: `00000000-0000-0000-0000-${String(charges.length + 100).padStart(12, '0')}`,
+        childId: child.id,
+        childName: child.name,
+        referenceMonth,
+        totalAmount: plan.defaultMonthlyAmount,
+        dueDate: dueDate(plan.startDate, referenceMonth),
+        status: 'OPEN',
+        overdue: false,
+        servicePlanId: plan.id,
+        serviceDescription: plan.description,
+        plannedSessions: plan.plannedSessions,
+        effectiveSessions: plan.plannedSessions,
+        payment: null,
+        receipt: null,
+      });
+      return HttpResponse.json(plan, { status: 201 });
+    },
+  ),
+  http.get('*/api/children/:childId/service-plans/current', ({ params }) => {
+    const plan = servicePlans.find(
+      (item) => item.childId === params.childId && item.status === 'ACTIVE',
+    );
+    return plan
+      ? HttpResponse.json(plan)
+      : problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+  }),
+  http.get('*/api/service-plans/:servicePlanId', ({ params }) => {
+    const plan = servicePlans.find((item) => item.id === params.servicePlanId);
+    return plan
+      ? HttpResponse.json(plan)
+      : problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+  }),
+  http.put(
+    '*/api/service-plans/:servicePlanId',
+    async ({ params, request }) => {
+      const plan = servicePlans.find(
+        (item) => item.id === params.servicePlanId,
+      );
+      if (!plan)
+        return problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+      const body = (await request.json()) as ServicePlanUpdateInput;
+      if (
+        !body.description?.trim() ||
+        !body.plannedSessions ||
+        body.plannedSessions < 1 ||
+        !/^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/.test(
+          body.defaultMonthlyAmount?.amount ?? '',
+        ) ||
+        (body.endMonth && body.endMonth < plan.startDate.slice(0, 7))
+      )
+        return invalidServicePlanResponse(body);
+      if (plan.status !== 'ACTIVE')
+        return problemResponse({
+          title: 'Conflict',
+          status: 409,
+          code: 'STATE_CONFLICT',
+        });
+      plan.description = body.description.trim();
+      plan.endDate = monthEndDate(plan.startDate, body.endMonth ?? null);
+      plan.plannedSessions = body.plannedSessions;
+      plan.defaultMonthlyAmount = body.defaultMonthlyAmount;
+      const child = children.find((item) => item.id === plan.childId);
+      if (child?.currentServicePlan) {
+        child.currentServicePlan = {
+          ...child.currentServicePlan,
+          description: plan.description,
+        };
+      }
+      return HttpResponse.json(plan);
+    },
+  ),
+  http.post('*/api/service-plans/:servicePlanId/cancel', ({ params }) => {
+    const plan = servicePlans.find((item) => item.id === params.servicePlanId);
+    if (!plan)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    if (plan.status !== 'ACTIVE')
+      return problemResponse({
+        title: 'Conflict',
+        status: 409,
+        code: 'STATE_CONFLICT',
+      });
+    plan.status = 'CANCELED';
+    const child = children.find((item) => item.id === plan.childId);
+    if (child) child.currentServicePlan = null;
+    return HttpResponse.json(plan);
+  }),
+  http.post('*/api/service-plans/:servicePlanId/archive', ({ params }) => {
+    const plan = servicePlans.find((item) => item.id === params.servicePlanId);
+    if (!plan)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    if (plan.status !== 'ENDED' && plan.status !== 'CANCELED')
+      return problemResponse({
+        title: 'Conflict',
+        status: 409,
+        code: 'STATE_CONFLICT',
+      });
+    plan.status = 'ARCHIVED';
+    return HttpResponse.json(plan);
+  }),
   http.get('*/api/children', ({ request }) => {
     const params = new URL(request.url).searchParams;
     const pageNumber = Number(params.get('page') ?? 0);

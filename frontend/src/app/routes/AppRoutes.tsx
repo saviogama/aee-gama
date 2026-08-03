@@ -10,6 +10,7 @@ import {
   ChildListPage,
   ChildNewPage,
 } from '@/domains/children';
+import { ServicePlanDetailPage } from '@/domains/service-plans';
 import { useAuthStore } from '@/domains/auth/store/auth-store';
 
 function ProtectedAdminRoute() {
@@ -53,6 +54,10 @@ export function AppRoutes() {
           <Route path="children" element={<ChildListPage />} />
           <Route path="children/new" element={<ChildNewPage />} />
           <Route path="children/:childId" element={<ChildDetailPage />} />
+          <Route
+            path="service-plans/:servicePlanId"
+            element={<ServicePlanDetailPage />}
+          />
         </Route>
       </Route>
       <Route path="*" element={<RootRedirect />} />
