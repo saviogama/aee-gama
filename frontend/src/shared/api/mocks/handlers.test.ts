@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   resetAuthMockState,
+  resetChildrenMockState,
   resetDashboardMockState,
   setRefreshSessionValid,
   unexpectedServerError,
@@ -30,6 +31,7 @@ describe('authentication network mocks', () => {
   afterEach(() => {
     server.resetHandlers();
     resetAuthMockState();
+    resetChildrenMockState();
     resetDashboardMockState();
   });
 
@@ -167,5 +169,106 @@ describe('dashboard and monthly-charge network mocks', () => {
       payment: { paidOn: '2026-08-03' },
       receipt: { receiptNumber: expect.any(String) },
     });
+  });
+});
+
+describe('children network mocks', () => {
+  afterEach(() => {
+    server.resetHandlers();
+    resetChildrenMockState();
+  });
+
+  it('implements active and archived list filtering at the HTTP boundary', async () => {
+    const active = await fetch(
+      'http://localhost:8080/api/children?page=0&size=20&archived=false',
+    );
+    expect(active.status).toBe(200);
+    const activeBody = await active.json();
+    expect(activeBody).toMatchObject({ totalItems: 2 });
+    expect(activeBody.items.map((item: { name: string }) => item.name)).toEqual(
+      ['Ana Souza', 'Bruno Lima'],
+    );
+
+    const archived = await fetch(
+      'http://localhost:8080/api/children?page=0&size=20&archived=true',
+    );
+    expect(archived.status).toBe(200);
+    await expect(archived.json()).resolves.toMatchObject({
+      totalItems: 1,
+      items: [{ name: 'Carla Alves', archived: true }],
+    });
+  });
+
+  it('implements child CRUD, archive fallback, and public-link lifecycle', async () => {
+    const create = await fetch('http://localhost:8080/api/children', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Daniel Costa',
+        birthDate: '2019-03-11',
+        guardian: { name: 'Renata Costa', phone: '11966665555' },
+      }),
+    });
+    expect(create.status).toBe(201);
+    const created = await create.json();
+    expect(created).toMatchObject({
+      name: 'Daniel Costa',
+      guardian: { name: 'Renata Costa' },
+      canDelete: true,
+      publicLink: { active: true },
+    });
+
+    const id = created.id as string;
+    const update = await fetch(`http://localhost:8080/api/children/${id}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Daniel Costa Atualizado',
+        birthDate: '2019-03-11',
+        guardian: { name: 'Renata Costa', phone: '11966665555' },
+      }),
+    });
+    expect(update.status).toBe(200);
+
+    const currentLink = await fetch(
+      `http://localhost:8080/api/children/${id}/public-link`,
+    );
+    expect(currentLink.status).toBe(200);
+    const oldLink = await currentLink.json();
+    const regenerated = await fetch(
+      `http://localhost:8080/api/children/${id}/public-link/regenerate`,
+      { method: 'POST' },
+    );
+    expect(regenerated.status).toBe(200);
+    const regeneratedBody = await regenerated.json();
+    expect(regeneratedBody).toMatchObject({ active: true });
+    expect(regeneratedBody.shortUrl).not.toBe(oldLink.shortUrl);
+
+    const revoked = await fetch(
+      `http://localhost:8080/api/children/${id}/public-link/revoke`,
+      { method: 'POST' },
+    );
+    expect(revoked.status).toBe(200);
+    await expect(revoked.json()).resolves.toMatchObject({
+      active: false,
+      shortUrl: null,
+    });
+
+    const deleted = await fetch(`http://localhost:8080/api/children/${id}`, {
+      method: 'DELETE',
+    });
+    expect(deleted.status).toBe(204);
+
+    const conflict = await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000012',
+      { method: 'DELETE' },
+    );
+    expect(conflict.status).toBe(409);
+
+    const archived = await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000012/archive',
+      { method: 'POST' },
+    );
+    expect(archived.status).toBe(200);
   });
 });

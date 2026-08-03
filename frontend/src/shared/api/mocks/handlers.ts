@@ -11,12 +11,16 @@ type Charge = components['schemas']['MonthlyCharge'];
 type Pending = components['schemas']['PendingMonthlyConfirmation'];
 type Summary = components['schemas']['DashboardSummary'];
 type Page = components['schemas']['MonthlyChargePage'];
+type Child = components['schemas']['ChildDetails'];
+type ChildInput = components['schemas']['ChildInput'];
 
 const admin: Admin = { username: 'admin' };
 let refreshSessionValid = false;
 let accessTokenVersion = 0;
 let disabledPending = new Set<string>();
 let charges: Charge[] = [];
+let children: Child[] = [];
+let publicLinkVersion = 0;
 
 export const unexpectedServerError: Problem = {
   title: 'Unexpected server error',
@@ -49,6 +53,123 @@ function problemResponse(problem: Problem) {
 
 function money(amount: string) {
   return { amount, currency: 'BRL' as const };
+}
+
+function childLink(id: string, active = true) {
+  publicLinkVersion += 1;
+  return {
+    active,
+    shortUrl: active
+      ? `https://aee.example/p/${id.slice(-4)}-${publicLinkVersion}`
+      : null,
+    createdAt: '2026-08-03T12:00:00Z',
+  };
+}
+
+function childFixture(input: {
+  id: string;
+  name: string;
+  birthDate: string;
+  guardian: { name: string; phone: string };
+  archived: boolean;
+  canDelete: boolean;
+  currentServicePlan: Child['currentServicePlan'];
+}): Child {
+  return {
+    id: input.id,
+    name: input.name,
+    birthDate: input.birthDate,
+    guardianName: input.guardian.name,
+    archived: input.archived,
+    currentServicePlan: input.currentServicePlan,
+    guardian: input.guardian,
+    publicLink: childLink(input.id),
+    canDelete: input.canDelete,
+  };
+}
+
+function seedChildren() {
+  publicLinkVersion = 0;
+  children = [
+    childFixture({
+      id: '00000000-0000-0000-0000-000000000011',
+      name: 'Ana Souza',
+      birthDate: '2018-04-12',
+      guardian: { name: 'Mariana Souza', phone: '11999990000' },
+      archived: false,
+      canDelete: true,
+      currentServicePlan: {
+        id: '00000000-0000-0000-0000-000000000021',
+        description: 'Atendimento pedagógico',
+        status: 'ACTIVE',
+      },
+    }),
+    childFixture({
+      id: '00000000-0000-0000-0000-000000000012',
+      name: 'Bruno Lima',
+      birthDate: '2016-09-20',
+      guardian: { name: 'Rafael Lima', phone: '11988887777' },
+      archived: false,
+      canDelete: false,
+      currentServicePlan: null,
+    }),
+    childFixture({
+      id: '00000000-0000-0000-0000-000000000013',
+      name: 'Carla Alves',
+      birthDate: '2017-01-31',
+      guardian: { name: 'Paula Alves', phone: '11977776666' },
+      archived: true,
+      canDelete: false,
+      currentServicePlan: null,
+    }),
+  ];
+}
+
+function childPage(items: Child[], pageNumber: number, size: number) {
+  const totalItems = items.length;
+  const totalPages = totalItems ? Math.ceil(totalItems / size) : 0;
+  const start = pageNumber * size;
+  return {
+    page: pageNumber,
+    size,
+    totalItems,
+    totalPages,
+    items: items.slice(start, start + size).map((child) => ({
+      id: child.id,
+      name: child.name,
+      birthDate: child.birthDate,
+      guardianName: child.guardian.name,
+      archived: child.archived,
+      currentServicePlan: child.currentServicePlan,
+    })),
+  };
+}
+
+function invalidChildResponse(body: Partial<ChildInput>) {
+  const fieldErrors = [
+    !body.name?.trim() && {
+      field: 'name',
+      message: 'Informe o nome da criança.',
+    },
+    !body.birthDate?.trim() && {
+      field: 'birthDate',
+      message: 'Informe a data de nascimento.',
+    },
+    !body.guardian?.name?.trim() && {
+      field: 'guardian.name',
+      message: 'Informe o nome do responsável.',
+    },
+    (!body.guardian?.phone || body.guardian.phone.trim().length < 8) && {
+      field: 'guardian.phone',
+      message: 'Informe um telefone válido.',
+    },
+  ].filter((item): item is { field: string; message: string } => Boolean(item));
+  return problemResponse({
+    title: 'Validation failed',
+    status: 422,
+    code: 'VALIDATION_ERROR',
+    fieldErrors,
+  });
 }
 
 function seedCharges() {
@@ -184,7 +305,12 @@ export function resetDashboardMockState() {
   seedCharges();
 }
 
+export function resetChildrenMockState() {
+  seedChildren();
+}
+
 seedCharges();
+seedChildren();
 
 export const handlers = [
   http.get('*/api/health', () => HttpResponse.json({ status: 'ok' })),
@@ -214,6 +340,152 @@ export const handlers = [
       ? problemResponse(unauthorized)
       : HttpResponse.json(admin),
   ),
+  http.get('*/api/children', ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const pageNumber = Number(params.get('page') ?? 0);
+    const size = Number(params.get('size') ?? 20);
+    const query = (params.get('query') ?? '').trim().toLocaleLowerCase();
+    const archived = params.get('archived') === 'true';
+    const result = children.filter(
+      (child) =>
+        child.archived === archived &&
+        (!query || child.name.toLocaleLowerCase().includes(query)),
+    );
+    return HttpResponse.json(childPage(result, pageNumber, size));
+  }),
+  http.post('*/api/children', async ({ request }) => {
+    const body = (await request.json()) as Partial<ChildInput>;
+    if (
+      !body.name?.trim() ||
+      !body.birthDate?.trim() ||
+      !body.guardian?.name?.trim() ||
+      !body.guardian?.phone ||
+      body.guardian.phone.trim().length < 8
+    )
+      return invalidChildResponse(body);
+    const id = `00000000-0000-0000-0000-${String(children.length + 100).padStart(12, '0')}`;
+    const child = childFixture({
+      id,
+      name: body.name.trim(),
+      birthDate: body.birthDate.trim(),
+      guardian: {
+        name: body.guardian.name.trim(),
+        phone: body.guardian.phone.trim(),
+      },
+      archived: false,
+      canDelete: true,
+      currentServicePlan: null,
+    });
+    children.push(child);
+    return HttpResponse.json(child, { status: 201 });
+  }),
+  http.get('*/api/children/:childId', ({ params }) => {
+    const child = children.find((item) => item.id === params.childId);
+    return child
+      ? HttpResponse.json(child)
+      : problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+  }),
+  http.put('*/api/children/:childId', async ({ params, request }) => {
+    const child = children.find((item) => item.id === params.childId);
+    if (!child)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    const body = (await request.json()) as Partial<ChildInput>;
+    if (
+      !body.name?.trim() ||
+      !body.birthDate?.trim() ||
+      !body.guardian?.name?.trim() ||
+      !body.guardian?.phone ||
+      body.guardian.phone.trim().length < 8
+    )
+      return invalidChildResponse(body);
+    child.name = body.name.trim();
+    child.birthDate = body.birthDate.trim();
+    child.guardian = {
+      name: body.guardian.name.trim(),
+      phone: body.guardian.phone.trim(),
+    };
+    child.guardianName = child.guardian.name;
+    return HttpResponse.json(child);
+  }),
+  http.delete('*/api/children/:childId', ({ params }) => {
+    const index = children.findIndex((item) => item.id === params.childId);
+    if (index < 0)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    if (!children[index].canDelete)
+      return problemResponse({
+        title: 'Conflict',
+        status: 409,
+        code: 'FINANCIAL_HISTORY_CONFLICT',
+      });
+    children.splice(index, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post('*/api/children/:childId/archive', ({ params }) => {
+    const child = children.find((item) => item.id === params.childId);
+    if (!child)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    if (child.archived)
+      return problemResponse({
+        title: 'Conflict',
+        status: 409,
+        code: 'STATE_CONFLICT',
+      });
+    child.archived = true;
+    child.canDelete = false;
+    return HttpResponse.json(child);
+  }),
+  http.get('*/api/children/:childId/public-link', ({ params }) => {
+    const child = children.find((item) => item.id === params.childId);
+    return child
+      ? HttpResponse.json(child.publicLink)
+      : problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+  }),
+  http.post('*/api/children/:childId/public-link/regenerate', ({ params }) => {
+    const child = children.find((item) => item.id === params.childId);
+    if (!child)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    child.publicLink = childLink(child.id);
+    return HttpResponse.json(child.publicLink);
+  }),
+  http.post('*/api/children/:childId/public-link/revoke', ({ params }) => {
+    const child = children.find((item) => item.id === params.childId);
+    if (!child)
+      return problemResponse({
+        title: 'Resource not found',
+        status: 404,
+        code: 'NOT_FOUND',
+      });
+    child.publicLink = {
+      ...child.publicLink,
+      active: false,
+      shortUrl: null,
+    };
+    return HttpResponse.json(child.publicLink);
+  }),
   http.get('*/api/dashboard', ({ request }) => {
     const month = new URL(request.url).searchParams.get('month') ?? '2026-08';
     return HttpResponse.json(summaryFor(month));

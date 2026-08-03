@@ -146,6 +146,7 @@ paths:
             type: string
         - name: archived
           in: query
+          description: When false, return active children only; when true, return archived children only.
           schema:
             type: boolean
             default: false
@@ -158,6 +159,8 @@ paths:
                 $ref: "#/components/schemas/ChildPage"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     post:
       tags: [Children]
@@ -177,6 +180,10 @@ paths:
                 $ref: "#/components/schemas/ChildDetails"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /children/{childId}:
     parameters:
@@ -194,6 +201,10 @@ paths:
                 $ref: "#/components/schemas/ChildDetails"
         "404":
           $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     put:
       tags: [Children]
@@ -215,6 +226,10 @@ paths:
           $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     delete:
       tags: [Children]
@@ -224,6 +239,12 @@ paths:
           description: Child permanently deleted
         "409":
           $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /children/{childId}/archive:
     post:
@@ -240,6 +261,12 @@ paths:
                 $ref: "#/components/schemas/ChildDetails"
         "404":
           $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /children/{childId}/public-link:
     get:
@@ -256,6 +283,10 @@ paths:
                 $ref: "#/components/schemas/PublicLink"
         "404":
           $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /children/{childId}/public-link/regenerate:
     post:
@@ -270,6 +301,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /children/{childId}/public-link/revoke:
     post:
@@ -284,6 +323,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicLink"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /children/{childId}/service-plans:
     post:
@@ -907,7 +954,7 @@ components:
 
     ChildSummary:
       type: object
-      required: [id, name, birthDate, guardianName, archived]
+      required: [id, name, birthDate, guardianName, archived, currentServicePlan]
       properties:
         id:
           type: string
@@ -930,12 +977,15 @@ components:
       allOf:
         - $ref: "#/components/schemas/ChildSummary"
         - type: object
-          required: [guardian, publicLink]
+          required: [guardian, publicLink, canDelete]
           properties:
             guardian:
               $ref: "#/components/schemas/Guardian"
             publicLink:
               $ref: "#/components/schemas/PublicLink"
+            canDelete:
+              type: boolean
+              description: Whether permanent deletion is currently allowed by the API.
 
     ChildPage:
       allOf:
@@ -950,11 +1000,13 @@ components:
 
     PublicLink:
       type: object
-      required: [active, createdAt]
+      required: [active, shortUrl, createdAt]
       properties:
         active:
           type: boolean
+          description: True when shortUrl is currently valid.
         shortUrl:
+          description: The active URL, or null after revocation.
           anyOf:
             - type: string
               format: uri
@@ -962,6 +1014,7 @@ components:
         createdAt:
           type: string
           format: date-time
+          description: Creation time of the most recently generated link.
 
     ServicePlanStatus:
       type: string

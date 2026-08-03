@@ -525,19 +525,26 @@ export interface components {
             birthDate: string;
             guardianName: string;
             archived: boolean;
-            currentServicePlan?: components["schemas"]["ServicePlanSummary"] | null;
+            currentServicePlan: components["schemas"]["ServicePlanSummary"] | null;
         };
         ChildDetails: components["schemas"]["ChildSummary"] & {
             guardian: components["schemas"]["Guardian"];
             publicLink: components["schemas"]["PublicLink"];
+            /** @description Whether permanent deletion is currently allowed by the API. */
+            canDelete: boolean;
         };
         ChildPage: components["schemas"]["PageMetadata"] & {
             items: components["schemas"]["ChildSummary"][];
         };
         PublicLink: {
+            /** @description True when shortUrl is currently valid. */
             active: boolean;
-            shortUrl?: string | null;
-            /** Format: date-time */
+            /** @description The active URL, or null after revocation. */
+            shortUrl: string | null;
+            /**
+             * Format: date-time
+             * @description Creation time of the most recently generated link.
+             */
             createdAt: string;
         };
         /** @enum {string} */
@@ -940,6 +947,7 @@ export interface operations {
                 page?: components["parameters"]["Page"];
                 size?: components["parameters"]["Size"];
                 query?: string;
+                /** @description When false, return active children only; when true, return archived children only. */
                 archived?: boolean;
             };
             header?: never;
@@ -958,6 +966,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     createChild: {
@@ -982,7 +991,9 @@ export interface operations {
                     "application/json": components["schemas"]["ChildDetails"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     getChild: {
@@ -1005,7 +1016,9 @@ export interface operations {
                     "application/json": components["schemas"]["ChildDetails"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     updateChild: {
@@ -1032,8 +1045,10 @@ export interface operations {
                     "application/json": components["schemas"]["ChildDetails"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     deleteChild: {
@@ -1054,7 +1069,10 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     archiveChild: {
@@ -1077,7 +1095,10 @@ export interface operations {
                     "application/json": components["schemas"]["ChildDetails"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     getChildPublicLink: {
@@ -1100,7 +1121,9 @@ export interface operations {
                     "application/json": components["schemas"]["PublicLink"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     regenerateChildPublicLink: {
@@ -1123,6 +1146,10 @@ export interface operations {
                     "application/json": components["schemas"]["PublicLink"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     revokeChildPublicLink: {
@@ -1145,6 +1172,10 @@ export interface operations {
                     "application/json": components["schemas"]["PublicLink"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     createServicePlan: {

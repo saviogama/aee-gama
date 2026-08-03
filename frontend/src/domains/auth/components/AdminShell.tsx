@@ -1,4 +1,4 @@
-import { Outlet } from 'react-router';
+import { Link, Outlet } from 'react-router';
 import { useCurrentAdmin } from '../hooks/use-current-admin';
 import { useLogout } from '../hooks/use-logout';
 
@@ -31,6 +31,22 @@ export function AdminShell() {
           </div>
         </div>
       </header>
+      <nav
+        className="border-b border-slate-200 bg-white"
+        aria-label="Navegação principal"
+      >
+        <div className="mx-auto flex max-w-6xl gap-4 px-6 py-3 text-sm">
+          <Link className="underline" to="/admin">
+            Dashboard
+          </Link>
+          <Link className="underline" to="/admin/children">
+            Crianças
+          </Link>
+          <Link className="underline" to="/admin/monthly-charges">
+            Cobranças mensais
+          </Link>
+        </div>
+      </nav>
       <main className="mx-auto max-w-6xl px-6 py-10">
         <Outlet />
       </main>

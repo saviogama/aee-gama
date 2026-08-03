@@ -55,6 +55,8 @@ The guardian is edited inside the child form and has no independent CRUD.
 
 - Support name search.
 - Hide archived children by default.
+- The archived filter shows archived children only; the default shows active
+  children only.
 - Show whether the child has an active service plan.
 - Provide direct access to details and creation.
 
@@ -83,6 +85,9 @@ immediately.
 - Offer permanent deletion only when allowed by the API.
 - When financial history prevents deletion, guide the administrator to archive.
 - Archiving must preserve history and remove the child from default lists.
+- Archived children remain editable for profile corrections, while public-link
+  and delete/archive controls are read-only because this scope has no restore
+  operation.
 
 ## Mock Scenarios
 
