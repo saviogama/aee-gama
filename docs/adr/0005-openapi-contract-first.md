@@ -1,6 +1,6 @@
 # ADR 0005: Use OpenAPI as the API Contract
 
-Status: Proposed
+Status: Accepted
 Date: 2026-08-01
 
 ## Context

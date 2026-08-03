@@ -22,6 +22,7 @@ servers:
     description: Application API
 
 tags:
+  - name: Health
   - name: Authentication
   - name: Dashboard
   - name: Children
@@ -32,6 +33,19 @@ tags:
   - name: Public History
 
 paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Application health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
   /auth/login:
     post:
       tags: [Authentication]
@@ -743,6 +757,15 @@ components:
             $ref: "#/components/schemas/Problem"
 
   schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+
     Admin:
       type: object
       required: [username]

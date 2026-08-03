@@ -1,0 +1,4 @@
+dist/
+storybook-static/
+public/mockServiceWorker.js
+src/shared/api/generated/schema.ts

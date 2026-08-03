@@ -62,10 +62,10 @@ The root `README.md` must document:
 
 Create the frontend under `frontend/` using:
 
-- React 19;
+- React 19.2.7;
 - Vite;
 - TypeScript;
-- React Router v8;
+- React Router v8.3.0 (stable);
 - TanStack Query;
 - Axios;
 - Zustand;

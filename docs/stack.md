@@ -19,10 +19,10 @@ The project is maintained as a monorepo with independent frontend and backend ap
 
 ### Core
 
-- React 19
+- React 19.2.7
 - TypeScript
 - Vite
-- React Router v8
+- React Router v8.3.0 (stable)
 
 ### Data And State
 
