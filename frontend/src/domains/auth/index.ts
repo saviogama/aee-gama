@@ -1,4 +1,4 @@
-export { AdminLandingPage, AdminShell } from './components/AdminShell';
+export { AdminShell } from './components/AdminShell';
 export { LoginPage } from './components/LoginPage';
 export { SessionLoadingScreen } from './components/SessionLoadingScreen';
 export { useAuthSession } from './hooks/use-auth-session';

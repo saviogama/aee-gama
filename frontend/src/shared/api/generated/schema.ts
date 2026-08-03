@@ -584,6 +584,8 @@ export interface components {
             dueDate: string;
             status: components["schemas"]["MonthlyChargeStatus"];
             overdue: boolean;
+            /** @description Actual payment date when the charge is paid */
+            paidOn?: string | null;
         };
         MonthlyCharge: components["schemas"]["MonthlyChargeSummary"] & {
             /** Format: uuid */
@@ -607,6 +609,7 @@ export interface components {
             /** Format: uuid */
             childId: string;
             childName: string;
+            serviceDescription: string;
             referenceMonth: components["schemas"]["YearMonth"];
             suggestedSessions: number;
             suggestedAmount: components["schemas"]["Money"];
@@ -928,6 +931,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     listChildren: {
@@ -1309,6 +1313,8 @@ export interface operations {
                     "application/json": components["schemas"]["PendingMonthlyConfirmation"][];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     confirmMonthlyService: {
@@ -1335,8 +1341,10 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyCharge"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     pauseMonthlyService: {
@@ -1363,7 +1371,9 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyPause"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     listMonthlyCharges: {
@@ -1375,6 +1385,10 @@ export interface operations {
                 childId?: string;
                 status?: components["schemas"]["MonthlyChargeStatus"];
                 overdue?: boolean;
+                /** @description Actual payment month used to find recently received payments */
+                paidMonth?: components["schemas"]["YearMonth"];
+                /** @description Server-side sort in `field,direction` form */
+                sort?: "dueDate,asc" | "dueDate,desc" | "paidOn,asc" | "paidOn,desc";
             };
             header?: never;
             path?: never;
@@ -1391,6 +1405,8 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyChargePage"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     getMonthlyCharge: {
@@ -1413,7 +1429,9 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyCharge"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     updateMonthlyCharge: {
@@ -1440,8 +1458,10 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyCharge"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     cancelMonthlyCharge: {
@@ -1464,7 +1484,9 @@ export interface operations {
                     "application/json": components["schemas"]["MonthlyCharge"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     confirmMonthlyChargePayment: {
@@ -1491,8 +1513,10 @@ export interface operations {
                     "application/json": components["schemas"]["PaymentConfirmation"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationError"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     getReceipt: {

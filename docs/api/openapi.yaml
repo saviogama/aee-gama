@@ -130,6 +130,8 @@ paths:
                 $ref: "#/components/schemas/DashboardSummary"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /children:
     get:
@@ -404,6 +406,10 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PendingMonthlyConfirmation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /service-plans/{servicePlanId}/monthly-confirmations:
     post:
@@ -428,6 +434,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /service-plans/{servicePlanId}/monthly-pauses:
     post:
@@ -450,6 +460,10 @@ paths:
                 $ref: "#/components/schemas/MonthlyPause"
         "409":
           $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /monthly-charges:
     get:
@@ -472,6 +486,17 @@ paths:
           in: query
           schema:
             type: boolean
+        - name: paidMonth
+          in: query
+          description: Actual payment month used to find recently received payments
+          schema:
+            $ref: "#/components/schemas/YearMonth"
+        - name: sort
+          in: query
+          description: Server-side sort in `field,direction` form
+          schema:
+            type: string
+            enum: ["dueDate,asc", "dueDate,desc", "paidOn,asc", "paidOn,desc"]
       responses:
         "200":
           description: Monthly charges page
@@ -479,6 +504,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MonthlyChargePage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /monthly-charges/{monthlyChargeId}:
     parameters:
@@ -496,6 +525,10 @@ paths:
                 $ref: "#/components/schemas/MonthlyCharge"
         "404":
           $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     patch:
       tags: [Monthly Charges]
@@ -517,6 +550,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /monthly-charges/{monthlyChargeId}/cancel:
     post:
@@ -533,6 +570,10 @@ paths:
                 $ref: "#/components/schemas/MonthlyCharge"
         "409":
           $ref: "#/components/responses/Conflict"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /monthly-charges/{monthlyChargeId}/payment:
     post:
@@ -557,6 +598,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /receipts/{receiptId}:
     get:
@@ -1029,6 +1074,12 @@ components:
           $ref: "#/components/schemas/MonthlyChargeStatus"
         overdue:
           type: boolean
+        paidOn:
+          anyOf:
+            - type: string
+              format: date
+            - type: "null"
+          description: Actual payment date when the charge is paid
 
     MonthlyCharge:
       allOf:
@@ -1088,6 +1139,7 @@ components:
         - servicePlanId
         - childId
         - childName
+        - serviceDescription
         - referenceMonth
         - suggestedSessions
         - suggestedAmount
@@ -1099,6 +1151,8 @@ components:
           type: string
           format: uuid
         childName:
+          type: string
+        serviceDescription:
           type: string
         referenceMonth:
           $ref: "#/components/schemas/YearMonth"

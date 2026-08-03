@@ -54,7 +54,7 @@ describe('admin authentication', () => {
       await screen.findByRole('heading', { name: 'Acesso administrativo' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByText('Tudo pronto para começar.'),
+      screen.queryByRole('heading', { name: 'Dashboard mensal' }),
     ).not.toBeInTheDocument();
   });
 
@@ -68,7 +68,7 @@ describe('admin authentication', () => {
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(
-      await screen.findByText('Tudo pronto para começar.'),
+      await screen.findByRole('heading', { name: 'Dashboard mensal' }),
     ).toBeInTheDocument();
     expect(screen.getByText('admin')).toBeInTheDocument();
   });
@@ -129,7 +129,7 @@ describe('admin authentication', () => {
     renderApplication();
 
     expect(
-      await screen.findByText('Tudo pronto para começar.'),
+      await screen.findByRole('heading', { name: 'Dashboard mensal' }),
     ).toBeInTheDocument();
     expect(screen.getByText('admin')).toBeInTheDocument();
   });
@@ -140,7 +140,7 @@ describe('admin authentication', () => {
     );
     window.history.pushState({}, '', '/admin');
     renderApplication();
-    await screen.findByText('Tudo pronto para começar.');
+    await screen.findByRole('heading', { name: 'Dashboard mensal' });
 
     server.use(
       http.get('*/api/auth/me', () =>
@@ -167,7 +167,7 @@ describe('admin authentication', () => {
     window.history.pushState({}, '', '/admin');
     const user = userEvent.setup();
     renderApplication();
-    await screen.findByText('Tudo pronto para começar.');
+    await screen.findByRole('heading', { name: 'Dashboard mensal' });
 
     await user.click(screen.getByRole('button', { name: 'Sair' }));
 

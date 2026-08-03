@@ -1,9 +1,10 @@
 import { Navigate, Outlet, Route, Routes } from 'react-router';
+import { AdminShell, LoginPage } from '@/domains/auth';
+import { DashboardPage } from '@/domains/dashboard';
 import {
-  AdminLandingPage,
-  AdminShell,
-} from '@/domains/auth/components/AdminShell';
-import { LoginPage } from '@/domains/auth/components/LoginPage';
+  MonthlyChargeDetailPage,
+  MonthlyChargesPage,
+} from '@/domains/monthly-charges';
 import { useAuthStore } from '@/domains/auth/store/auth-store';
 
 function ProtectedAdminRoute() {
@@ -38,7 +39,12 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginRoute />} />
       <Route element={<ProtectedAdminRoute />}>
         <Route path="/admin" element={<AdminShell />}>
-          <Route index element={<AdminLandingPage />} />
+          <Route index element={<DashboardPage />} />
+          <Route path="monthly-charges" element={<MonthlyChargesPage />} />
+          <Route
+            path="monthly-charges/:monthlyChargeId"
+            element={<MonthlyChargeDetailPage />}
+          />
         </Route>
       </Route>
       <Route path="*" element={<RootRedirect />} />

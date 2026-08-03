@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { http, HttpResponse } from 'msw';
-import { AdminLandingPage } from './AdminShell';
+import { DashboardPage } from '@/domains/dashboard';
 import { LoginPage } from './LoginPage';
 import { SessionLoadingScreen } from './SessionLoadingScreen';
 
@@ -62,7 +62,7 @@ export const UnexpectedError: Story = {
 };
 
 export const RestoredSession: Story = {
-  render: () => <AdminLandingPage />,
+  render: () => <DashboardPage />,
   parameters: {
     msw: {
       handlers: [
