@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { dashboardKeys } from '@/domains/dashboard';
+import { getResponseStatus } from '../utils/errors';
 import {
   currentBusinessMonth,
   isYearMonth,
@@ -20,6 +21,7 @@ import {
   type MonthlyChargeUpdateInput,
   type MonthlyConfirmationInput,
   type MonthlyPauseInput,
+  type PaymentInput,
 } from '../services/monthly-charge-api';
 
 export const monthlyChargeKeys = {
@@ -181,8 +183,16 @@ export function useCancelCharge(id: string) {
 export function useConfirmPayment(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { paidOn: string; irreversibleConfirmation: true }) =>
-      confirmPayment(id, input),
-    onSuccess: () => invalidate(client, undefined, id),
+    mutationFn: (input: PaymentInput) => confirmPayment(id, input),
+    onSuccess: (result) => {
+      client.setQueryData(monthlyChargeKeys.detail(id), result.monthlyCharge);
+      invalidate(client, undefined, id);
+    },
+    onError: (error) => {
+      if (getResponseStatus(error) !== 409) return;
+      void client.invalidateQueries({
+        queryKey: monthlyChargeKeys.detail(id),
+      });
+    },
   });
 }

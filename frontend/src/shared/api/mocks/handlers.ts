@@ -1,4 +1,4 @@
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/generated/schema';
 import type {
   Admin,
@@ -21,6 +21,8 @@ type MonthlyConfirmationInput =
   components['schemas']['MonthlyConfirmationInput'];
 type MonthlyPauseInput = components['schemas']['MonthlyPauseInput'];
 type MonthlyChargeUpdate = components['schemas']['MonthlyChargeUpdate'];
+type PaymentInput = components['schemas']['PaymentInput'];
+type PaymentConfirmation = components['schemas']['PaymentConfirmation'];
 
 const admin: Admin = { username: 'admin' };
 const MOCK_BUSINESS_DATE = '2026-08-03';
@@ -31,6 +33,8 @@ let charges: Charge[] = [];
 let children: Child[] = [];
 let servicePlans: ServicePlan[] = [];
 let publicLinkVersion = 0;
+let paymentDelayMs = 0;
+let processingPayments = new Set<string>();
 
 export const unexpectedServerError: Problem = {
   title: 'Unexpected server error',
@@ -375,6 +379,31 @@ function invalidPauseResponse(body: Partial<MonthlyPauseInput>) {
   return null;
 }
 
+function invalidPaymentResponse(body: Partial<PaymentInput>) {
+  const validDate =
+    typeof body.paidOn === 'string' &&
+    /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(body.paidOn) &&
+    body.paidOn <= MOCK_BUSINESS_DATE;
+  const fieldErrors = [
+    !validDate && {
+      field: 'paidOn',
+      message: 'A data do pagamento não pode ser futura ou inválida.',
+    },
+    body.irreversibleConfirmation !== true && {
+      field: 'irreversibleConfirmation',
+      message: 'Confirme que esta ação é irreversível.',
+    },
+  ].filter((item): item is { field: string; message: string } => Boolean(item));
+  return fieldErrors.length
+    ? problemResponse({
+        title: 'Validation failed',
+        status: 422,
+        code: 'VALIDATION_ERROR',
+        fieldErrors,
+      })
+    : null;
+}
+
 function refreshOverdue() {
   for (const charge of charges) {
     charge.overdue =
@@ -535,7 +564,12 @@ export function resetDashboardMockState() {
 }
 export function resetMonthlyChargeMockState() {
   disabledPending = new Set();
+  paymentDelayMs = 0;
+  processingPayments = new Set();
   seedCharges();
+}
+export function setPaymentMockDelay(milliseconds: number) {
+  paymentDelayMs = Math.max(0, milliseconds);
 }
 
 export function resetChildrenMockState() {
@@ -1082,23 +1116,32 @@ export const handlers = [
   http.post(
     '*/api/monthly-charges/:monthlyChargeId/payment',
     async ({ params, request }) => {
-      const body = (await request.json()) as {
-        paidOn: string;
-        irreversibleConfirmation: true;
-      };
+      const body = (await request.json()) as Partial<PaymentInput>;
       const charge = charges.find((item) => item.id === params.monthlyChargeId);
-      if (!charge || charge.status !== 'OPEN' || !body.irreversibleConfirmation)
+      if (!charge)
+        return problemResponse({
+          title: 'Resource not found',
+          status: 404,
+          code: 'NOT_FOUND',
+        });
+      const validation = invalidPaymentResponse(body);
+      if (validation) return validation;
+      const chargeId = String(params.monthlyChargeId);
+      if (charge.status !== 'OPEN' || processingPayments.has(chargeId))
         return problemResponse({
           title: 'Conflict',
           status: 409,
           code: 'STATE_CONFLICT',
         });
+      processingPayments.add(chargeId);
+      if (paymentDelayMs) await delay(paymentDelayMs);
+      const paidOn = body.paidOn as string;
       charge.status = 'PAID';
       charge.overdue = false;
-      charge.paidOn = body.paidOn;
+      charge.paidOn = paidOn;
       charge.payment = {
         id: `payment-${charge.id}`,
-        paidOn: body.paidOn,
+        paidOn,
         amount: charge.totalAmount,
         createdAt: '2026-08-03T12:00:00Z',
       };
@@ -1106,26 +1149,25 @@ export const handlers = [
         id: `receipt-${charge.id}`,
         receiptNumber: `REC-${charge.id.slice(-3)}`,
       };
-      return HttpResponse.json(
-        {
-          monthlyCharge: charge,
-          payment: charge.payment,
-          receipt: {
-            id: charge.receipt.id,
-            receiptNumber: charge.receipt.receiptNumber,
-            childName: charge.childName,
-            guardianName: 'Responsável',
-            referenceMonth: charge.referenceMonth,
-            effectiveSessions: charge.effectiveSessions,
-            serviceDescription: charge.serviceDescription,
-            amount: charge.totalAmount,
-            paidOn: body.paidOn,
-            professional: {},
-            signatureImageUrl: null,
-          },
+      const result: PaymentConfirmation = {
+        monthlyCharge: charge,
+        payment: charge.payment,
+        receipt: {
+          id: charge.receipt.id,
+          receiptNumber: charge.receipt.receiptNumber,
+          childName: charge.childName,
+          guardianName: 'Responsável',
+          referenceMonth: charge.referenceMonth,
+          effectiveSessions: charge.effectiveSessions,
+          serviceDescription: charge.serviceDescription,
+          amount: charge.totalAmount,
+          paidOn,
+          professional: {},
+          signatureImageUrl: null,
         },
-        { status: 201 },
-      );
+      };
+      processingPayments.delete(chargeId);
+      return HttpResponse.json(result, { status: 201 });
     },
   ),
 ];

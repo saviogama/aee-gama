@@ -36,6 +36,8 @@ export type MonthlyChargeListParams = NonNullable<
   operations['listMonthlyCharges']['parameters']['query']
 >;
 export type MonthlyChargeAmount = MonthlyConfirmationInput['totalAmount'];
+export type PaymentInput =
+  operations['confirmMonthlyChargePayment']['requestBody']['content']['application/json'];
 
 export async function getPending(month: string): Promise<Pending> {
   return (
@@ -98,7 +100,7 @@ export async function cancelCharge(id: string): Promise<CanceledCharge> {
 
 export async function confirmPayment(
   id: string,
-  input: operations['confirmMonthlyChargePayment']['requestBody']['content']['application/json'],
+  input: PaymentInput,
 ): Promise<Payment> {
   return (await http.post<Payment>(`/monthly-charges/${id}/payment`, input))
     .data;

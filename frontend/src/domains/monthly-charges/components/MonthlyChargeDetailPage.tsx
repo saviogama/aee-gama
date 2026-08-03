@@ -2,25 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  businessToday,
-  formatDate,
-  formatMoney,
-  formatMonth,
-} from '@/shared/utils/month';
+import { formatDate, formatMoney, formatMonth } from '@/shared/utils/month';
 import {
   useCancelCharge,
   useConfirmPayment,
   useMonthlyCharge,
   useUpdateCharge,
 } from '../hooks/use-monthly-charges';
-import {
-  editSchema,
-  paymentSchema,
-  type EditValues,
-  type PaymentValues,
-} from '../utils/schemas';
+import { editSchema, type EditValues } from '../utils/schemas';
 import { errorMessage, getFieldErrors, isConflict } from '../utils/errors';
+import { PaymentConfirmationSection } from './PaymentConfirmationSection';
 
 export function MonthlyChargeDetailPage() {
   const { monthlyChargeId = '' } = useParams();
@@ -32,10 +23,6 @@ export function MonthlyChargeDetailPage() {
   const payment = useConfirmPayment(monthlyChargeId);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const editForm = useForm<EditValues>({ resolver: zodResolver(editSchema) });
-  const paymentForm = useForm<PaymentValues>({
-    resolver: zodResolver(paymentSchema),
-    defaultValues: { paidOn: businessToday() },
-  });
   const { reset } = editForm;
   const charge = query.data;
 
@@ -61,7 +48,7 @@ export function MonthlyChargeDetailPage() {
       </div>
     );
 
-  const visibleCharge = cancel.data ?? charge;
+  const visibleCharge = payment.data?.monthlyCharge ?? cancel.data ?? charge;
   const editable = visibleCharge.status === 'OPEN' && !payment.data;
   const overdue = visibleCharge.status === 'OPEN' && visibleCharge.overdue;
 
@@ -243,73 +230,7 @@ export function MonthlyChargeDetailPage() {
         </section>
       )}
       {editable && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-xl font-semibold">Confirmar pagamento</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            O pagamento é integral e torna a cobrança imutável. Um recibo será
-            gerado.
-          </p>
-          <form
-            className="mt-4 space-y-3"
-            onSubmit={paymentForm.handleSubmit((values) =>
-              payment.mutate(values),
-            )}
-          >
-            <label className="field-label">
-              Data efetiva do pagamento
-              <input
-                className="field-input"
-                type="date"
-                max={businessToday()}
-                {...paymentForm.register('paidOn')}
-              />
-              {paymentForm.formState.errors.paidOn && (
-                <span className="field-error">
-                  {String(paymentForm.formState.errors.paidOn.message ?? '')}
-                </span>
-              )}
-            </label>
-            <label className="flex items-start gap-3 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                className="mt-1"
-                {...paymentForm.register('irreversibleConfirmation')}
-              />
-              <span>
-                Confirmo que o pagamento não pode ser editado ou revertido, que
-                a cobrança ficará imutável e que o recibo será gerado com os
-                dados atuais.
-              </span>
-            </label>
-            {paymentForm.formState.errors.irreversibleConfirmation && (
-              <p className="field-error">
-                {String(
-                  paymentForm.formState.errors.irreversibleConfirmation
-                    .message ?? '',
-                )}
-              </p>
-            )}
-            {payment.error && (
-              <p role="alert" className="status-error">
-                {isConflict(payment.error)
-                  ? 'A cobrança já foi resolvida. Atualize o detalhe.'
-                  : errorMessage(
-                      payment.error,
-                      'Não foi possível confirmar o pagamento.',
-                    )}
-              </p>
-            )}
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={payment.isPending}
-            >
-              {payment.isPending
-                ? 'Confirmando…'
-                : 'Confirmar recebimento integral'}
-            </button>
-          </form>
-        </section>
+        <PaymentConfirmationSection charge={visibleCharge} payment={payment} />
       )}
     </div>
   );

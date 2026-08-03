@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { businessToday } from '@/shared/utils/month';
 
 const positiveAmount = z
   .string()
@@ -24,8 +25,35 @@ export const editSchema = z.object({
   amount: positiveAmount,
 });
 
+const paymentDate = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/, 'Informe uma data válida.')
+  .refine((value) => {
+    const [year, month, day] = value.split('-').map(Number);
+    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const daysInMonth = [
+      31,
+      leapYear ? 29 : 28,
+      31,
+      30,
+      31,
+      30,
+      31,
+      31,
+      30,
+      31,
+      30,
+      31,
+    ][month - 1];
+    return day <= daysInMonth;
+  }, 'Informe uma data válida.')
+  .refine(
+    (value) => value <= businessToday(),
+    'A data do pagamento não pode ser futura.',
+  );
+
 export const paymentSchema = z.object({
-  paidOn: z.string().min(1, 'Informe a data do pagamento.'),
+  paidOn: paymentDate,
   irreversibleConfirmation: z.literal(true, {
     message: 'Confirme que esta ação é irreversível.',
   }),

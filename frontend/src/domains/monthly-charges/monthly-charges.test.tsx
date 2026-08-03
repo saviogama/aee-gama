@@ -1,9 +1,14 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import { App } from '@/app/App';
 import { AppProviders } from '@/app/providers/AppProviders';
-import { setRefreshSessionValid } from '@/shared/api/mocks/handlers';
+import {
+  setPaymentMockDelay,
+  setRefreshSessionValid,
+} from '@/shared/api/mocks/handlers';
+import { server } from '@/shared/api/mocks/server';
 
 function renderApplication(path: string) {
   setRefreshSessionValid(true);
@@ -33,7 +38,7 @@ describe('monthly-charge destination workflows', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows charge detail actions and prevents payment without consent', async () => {
+  it('requires consent after reviewing the payment details', async () => {
     renderApplication(
       '/admin/monthly-charges/00000000-0000-0000-0000-000000000002?month=2026-08',
     );
@@ -44,8 +49,141 @@ describe('monthly-charge destination workflows', () => {
       screen.getByRole('button', { name: 'Confirmar recebimento integral' }),
     );
     expect(
+      await screen.findByRole('heading', {
+        name: 'Revise os dados antes da confirmação irreversível',
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirmar irreversivelmente o recebimento integral',
+      }),
+    );
+    expect(
       await screen.findByText('Confirme que esta ação é irreversível.'),
     ).toBeInTheDocument();
+  });
+
+  it('rejects a future payment date before sending a request', async () => {
+    renderApplication(
+      '/admin/monthly-charges/00000000-0000-0000-0000-000000000002?month=2026-08',
+    );
+    await screen.findByRole('heading', { name: 'Bruno Lima' });
+    const date = screen.getByLabelText('Data efetiva do pagamento');
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-08-04');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirmar recebimento integral' }),
+    );
+    expect(
+      await screen.findByText('A data do pagamento não pode ser futura.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Revise os dados antes da confirmação irreversível',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('confirms today and exposes the paid state and receipt', async () => {
+    renderApplication(
+      '/admin/monthly-charges/00000000-0000-0000-0000-000000000002?month=2026-08',
+    );
+    await screen.findByRole('heading', { name: 'Bruno Lima' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirmar recebimento integral' }),
+    );
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Confirmo que revisei/ }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirmar irreversivelmente o recebimento integral',
+      }),
+    );
+    expect(await screen.findByText('Paga')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Recibo REC-002 gerado.',
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: 'Confirmar irreversivelmente o recebimento integral',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('confirms a past payment date', async () => {
+    renderApplication(
+      '/admin/monthly-charges/00000000-0000-0000-0000-000000000001?month=2026-08',
+    );
+    await screen.findByRole('heading', { name: 'Ana Souza' });
+    const date = screen.getByLabelText('Data efetiva do pagamento');
+    await userEvent.clear(date);
+    await userEvent.type(date, '2026-08-02');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirmar recebimento integral' }),
+    );
+    expect(screen.getByText('02/08/2026')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Confirmo que revisei/ }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirmar irreversivelmente o recebimento integral',
+      }),
+    );
+    expect(await screen.findByText('Paga')).toBeInTheDocument();
+  });
+
+  it('recovers a state conflict from the authoritative detail', async () => {
+    server.use(
+      http.post('*/api/monthly-charges/:monthlyChargeId/payment', () =>
+        HttpResponse.json(
+          { title: 'Conflict', status: 409, code: 'STATE_CONFLICT' },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderApplication(
+      '/admin/monthly-charges/00000000-0000-0000-0000-000000000002?month=2026-08',
+    );
+    await screen.findByRole('heading', { name: 'Bruno Lima' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirmar recebimento integral' }),
+    );
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Confirmo que revisei/ }),
+    );
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Confirmar irreversivelmente o recebimento integral',
+      }),
+    );
+    expect(
+      await screen.findByText(
+        'A cobrança já foi resolvida. Atualize o detalhe.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Em aberto')).toBeInTheDocument();
+  });
+
+  it('prevents duplicate submission while payment is slow', async () => {
+    setPaymentMockDelay(100);
+    renderApplication(
+      '/admin/monthly-charges/00000000-0000-0000-0000-000000000002?month=2026-08',
+    );
+    await screen.findByRole('heading', { name: 'Bruno Lima' });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Confirmar recebimento integral' }),
+    );
+    await userEvent.click(
+      screen.getByRole('checkbox', { name: /Confirmo que revisei/ }),
+    );
+    const submit = screen.getByRole('button', {
+      name: 'Confirmar irreversivelmente o recebimento integral',
+    });
+    await userEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(await screen.findByText('Paga')).toBeInTheDocument();
   });
 
   it('confirms a pending service with suggested values and removes the decision', async () => {
@@ -153,7 +291,9 @@ describe('monthly-charge destination workflows', () => {
       screen.queryByRole('button', { name: 'Salvar alterações' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Quero cancelar esta cobrança' }),
+      screen.queryByRole('button', {
+        name: 'Quero cancelar esta cobrança',
+      }),
     ).not.toBeInTheDocument();
   });
 });

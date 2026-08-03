@@ -8,6 +8,7 @@ import {
   resetServicePlanMockState,
 } from '@/shared/api/mocks/handlers';
 import { server } from '@/shared/api/mocks/server';
+import { queryClient } from '@/app/providers/query-client';
 
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterEach(() => {
@@ -17,5 +18,6 @@ afterEach(() => {
   resetDashboardMockState();
   resetMonthlyChargeMockState();
   resetServicePlanMockState();
+  queryClient.clear();
 });
 afterAll(() => server.close());

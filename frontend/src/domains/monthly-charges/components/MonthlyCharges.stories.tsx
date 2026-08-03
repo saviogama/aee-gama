@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { http, HttpResponse } from 'msw';
 import { useEffect } from 'react';
 import { Route, Routes, useNavigate } from 'react-router';
+import { setPaymentMockDelay } from '@/shared/api/mocks/handlers';
 import { MonthlyChargesPage } from './MonthlyChargesPage';
 import { MonthlyChargeDetailPage } from './MonthlyChargeDetailPage';
 
@@ -50,6 +51,23 @@ export const PauseDecision: Story = {
 
 export const Detail: Story = {
   render: () => <DetailStory id="00000000-0000-0000-0000-000000000002" />,
+};
+
+export const PaymentReview: Story = {
+  render: () => <DetailStory id="00000000-0000-0000-0000-000000000002" />,
+};
+
+function SlowPaymentStory() {
+  useEffect(() => {
+    setPaymentMockDelay(600);
+    return () => setPaymentMockDelay(0);
+  }, []);
+
+  return <DetailStory id="00000000-0000-0000-0000-000000000002" />;
+}
+
+export const SlowPayment: Story = {
+  render: () => <SlowPaymentStory />,
 };
 
 export const OpenOverdueCharge: Story = {

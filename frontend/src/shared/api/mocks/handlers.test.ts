@@ -4,6 +4,7 @@ import {
   resetAuthMockState,
   resetChildrenMockState,
   resetDashboardMockState,
+  resetMonthlyChargeMockState,
   resetServicePlanMockState,
   setRefreshSessionValid,
   unexpectedServerError,
@@ -170,6 +171,115 @@ describe('dashboard and monthly-charge network mocks', () => {
       payment: { paidOn: '2026-08-03' },
       receipt: { receiptNumber: expect.any(String) },
     });
+  });
+
+  it('enforces payment date, consent, and immutable-state conflicts', async () => {
+    const future = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000001/payment',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          paidOn: '2026-08-04',
+          irreversibleConfirmation: true,
+        }),
+      },
+    );
+    expect(future.status).toBe(422);
+    await expect(future.json()).resolves.toMatchObject({
+      fieldErrors: [{ field: 'paidOn' }],
+    });
+
+    const withoutConsent = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000001/payment',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ paidOn: '2026-08-02' }),
+      },
+    );
+    expect(withoutConsent.status).toBe(422);
+
+    const past = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000001/payment',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          paidOn: '2026-08-02',
+          irreversibleConfirmation: true,
+        }),
+      },
+    );
+    expect(past.status).toBe(201);
+    await expect(past.json()).resolves.toMatchObject({
+      monthlyCharge: { status: 'PAID', paidOn: '2026-08-02' },
+      receipt: { id: 'receipt-00000000-0000-0000-0000-000000000001' },
+    });
+
+    const repeated = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000001/payment',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          paidOn: '2026-08-02',
+          irreversibleConfirmation: true,
+        }),
+      },
+    );
+    expect(repeated.status).toBe(409);
+
+    resetMonthlyChargeMockState();
+    const paid = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000003/payment',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          paidOn: '2026-08-03',
+          irreversibleConfirmation: true,
+        }),
+      },
+    );
+    expect(paid.status).toBe(409);
+
+    const canceled = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000004/payment',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          paidOn: '2026-08-03',
+          irreversibleConfirmation: true,
+        }),
+      },
+    );
+    expect(canceled.status).toBe(409);
+  });
+
+  it('supports an unexpected payment server error at the HTTP boundary', async () => {
+    server.use(
+      http.post('*/api/monthly-charges/:monthlyChargeId/payment', () =>
+        HttpResponse.json(unexpectedServerError, {
+          status: 500,
+          headers: { 'content-type': 'application/problem+json' },
+        }),
+      ),
+    );
+    const response = await fetch(
+      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000002/payment',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          paidOn: '2026-08-03',
+          irreversibleConfirmation: true,
+        }),
+      },
+    );
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual(unexpectedServerError);
   });
 
   it('keeps every monthly-charge status reachable and derives overdue at the boundary', async () => {
