@@ -1,21 +1,47 @@
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Outlet, Route, Routes } from 'react-router';
+import {
+  AdminLandingPage,
+  AdminShell,
+} from '@/domains/auth/components/AdminShell';
+import { LoginPage } from '@/domains/auth/components/LoginPage';
+import { useAuthStore } from '@/domains/auth/store/auth-store';
 
-function BootstrapPage() {
+function ProtectedAdminRoute() {
+  const status = useAuthStore((state) => state.status);
+  return status === 'authenticated' ? (
+    <Outlet />
+  ) : (
+    <Navigate to="/login" replace />
+  );
+}
+
+function LoginRoute() {
+  const status = useAuthStore((state) => state.status);
+  return status === 'authenticated' ? (
+    <Navigate to="/admin" replace />
+  ) : (
+    <LoginPage />
+  );
+}
+
+function RootRedirect() {
+  const status = useAuthStore((state) => state.status);
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-slate-900">
-      <section className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-semibold">AEE Gestão</h1>
-        <p className="mt-2 text-slate-600">Ambiente pronto para começar.</p>
-      </section>
-    </main>
+    <Navigate to={status === 'authenticated' ? '/admin' : '/login'} replace />
   );
 }
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<BootstrapPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/" element={<RootRedirect />} />
+      <Route path="/login" element={<LoginRoute />} />
+      <Route element={<ProtectedAdminRoute />}>
+        <Route path="/admin" element={<AdminShell />}>
+          <Route index element={<AdminLandingPage />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<RootRedirect />} />
     </Routes>
   );
 }

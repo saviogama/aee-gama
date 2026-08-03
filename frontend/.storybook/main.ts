@@ -6,7 +6,7 @@ const sourceDirectory = fileURLToPath(new URL('../src', import.meta.url));
 
 const config: StorybookConfig = {
   stories: ['../src/**/*.stories.@(ts|tsx)'],
-  addons: [],
+  addons: ['msw-storybook-addon'],
   framework: {
     name: '@storybook/react-vite',
     options: {},

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 import { AppProviders } from './providers/AppProviders';
 
-describe('bootstrap application', () => {
-  it('renders the root route', () => {
+describe('application composition', () => {
+  it('renders the login route after an unavailable refresh session', async () => {
     render(
       <AppProviders>
         <App />
@@ -12,7 +12,7 @@ describe('bootstrap application', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: 'AEE Gestão' }),
+      await screen.findByRole('heading', { name: 'Acesso administrativo' }),
     ).toBeInTheDocument();
   });
 
