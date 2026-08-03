@@ -3,7 +3,7 @@
 ## Documentation
 
 - Treat [`docs/`](./docs/) as the source of truth for project architecture, workflows, and feature specifications.
-- Before starting non-trivial work, read [`docs/index.md`](./docs/index.md) and identify the documents relevant to the task.
+- Before starting non-trivial work, read [`docs/index.md`](./docs/index.md) and [`docs/workflow.md`](./docs/workflow.md) before planning or implementation and identify the documents relevant to the task.
 - Read [`docs/stack.md`](./docs/stack.md) for the current technology stack and dependency constraints.
 - Read only the relevant ADRs, workflow sections, and specifications. Do not scan the entire documentation tree without a specific reason.
 - Accepted ADRs define architectural constraints and must be followed.
