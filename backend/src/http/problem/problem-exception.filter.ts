@@ -27,11 +27,25 @@ export class ProblemExceptionFilter implements ExceptionFilter {
         exception instanceof Error ? exception.name : 'UnknownError',
       );
     }
-    const problem = this.problemFor(status);
+    const responseBody =
+      exception instanceof HttpException ? exception.getResponse() : null;
+    const problem = this.isProblem(responseBody)
+      ? responseBody
+      : this.problemFor(status);
     response
       .status(problem.status)
       .type('application/problem+json')
       .send(problem);
+  }
+
+  private isProblem(value: unknown): value is Problem {
+    if (!value || typeof value !== 'object') return false;
+    const candidate = value as Partial<Problem>;
+    return (
+      typeof candidate.title === 'string' &&
+      typeof candidate.status === 'number' &&
+      typeof candidate.code === 'string'
+    );
   }
 
   private problemFor(status: number): Problem {

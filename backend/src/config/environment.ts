@@ -6,6 +6,7 @@ export type Environment = {
   JWT_ACCESS_SECRET: string;
   AUTH_REFRESH_TTL_DAYS: number;
   AUTH_COOKIE_SECURE: boolean;
+  PUBLIC_APP_URL: string;
 };
 
 export function validateEnvironment(
@@ -58,6 +59,17 @@ export function validateEnvironment(
     throw new Error('AUTH_COOKIE_SECURE must be true or false.');
   }
 
+  const publicAppUrl = String(input.PUBLIC_APP_URL ?? 'http://127.0.0.1:4173');
+  let parsedPublicAppUrl: URL;
+  try {
+    parsedPublicAppUrl = new URL(publicAppUrl);
+  } catch {
+    throw new Error('PUBLIC_APP_URL must be a valid URL.');
+  }
+  if (!['http:', 'https:'].includes(parsedPublicAppUrl.protocol)) {
+    throw new Error('PUBLIC_APP_URL must use the http or https protocol.');
+  }
+
   return {
     ...input,
     PORT: port,
@@ -67,5 +79,6 @@ export function validateEnvironment(
     JWT_ACCESS_SECRET: jwtAccessSecret,
     AUTH_REFRESH_TTL_DAYS: refreshTtlDays,
     AUTH_COOKIE_SECURE: cookieSecureValue === 'true',
+    PUBLIC_APP_URL: publicAppUrl.replace(/\/$/, ''),
   };
 }

@@ -1,6 +1,9 @@
 # Children Management Backend Implementation Plan
 
-Status: Draft
+Status: Implemented
+
+Approval date: 2026-08-07
+Completion date: 2026-08-07
 
 ## References
 
@@ -99,3 +102,44 @@ None.
 | `backend/src/config/**`, `backend/.env.example`        | Modify                                       | Public app URL             |
 | `backend/src/app.module.ts`                            | Modify                                       | Register module            |
 | `docs/api/openapi.yaml`                                | Modify only if audit finds missing responses | Contract-first correction  |
+
+## Completion Report
+
+### Changes
+
+- Added the children business module with authenticated OpenAPI-backed CRUD,
+  server-side active/archived discovery, profile validation, archive/delete
+  rules, and public-link lifecycle operations.
+- Added transactional TypeORM repositories and a migration for children,
+  one-to-one guardians, and one-per-child cryptographically random public
+  links, including uniqueness, cascade, and deterministic search indexes.
+- Added explicit current-service-plan and financial-history application ports
+  with conservative initial adapters, authoritative `canDelete` projection,
+  and eligibility rechecks inside delete transactions.
+- Added `PUBLIC_APP_URL`, canonical `422` field-validation Problems, stable
+  state/financial conflict codes, transport contract tests, isolated unit
+  tests, and real PostgreSQL HTTP/constraint/concurrency tests.
+
+### Verification
+
+- `backend`: `npm test -- --runInBand` passed (10 suites, 20 tests).
+- `backend`: `npm run test:integration` passed against PostgreSQL (2 suites,
+  13 tests), including the 5 children-management transaction, search,
+  constraint, archive/delete, token-rotation, privacy, and isolation scenarios.
+- `backend`: `npm run build`, `npm run lint`, and `npm run format:check` passed.
+- `backend`: `npm run check:api` passed.
+- `frontend`: `npm run check:api` passed.
+- `backend`: TypeORM `schema:log` against the migrated isolated children test
+  database reported that the entity schema is up to date with no queries to
+  execute.
+
+### Plan Deviations
+
+- PostgreSQL requires the `ILIKE` escape marker to be emitted as a
+  single-character SQL literal. The repository query uses that dialect-correct
+  spelling; approved search behavior, architecture, contract, and scope are
+  unchanged.
+
+### Unresolved Issues
+
+None.

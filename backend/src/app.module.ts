@@ -3,6 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
+import { ChildrenModule } from './children/children.module';
 import { validateEnvironment } from './config/environment';
 import { environmentFilePaths } from './config/environment-files';
 import { createDatabaseOptions } from './database/database.options';
@@ -31,6 +32,7 @@ import { OpenApiModule } from './openapi/open-api.module';
       }),
     }),
     AuthModule,
+    ChildrenModule,
     HealthModule,
     OpenApiModule,
   ],

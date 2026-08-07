@@ -1,9 +1,10 @@
-import { Logger, ValidationPipe } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { setupOpenApi } from './openapi/setup-open-api';
+import { createValidationPipe } from './http/validation/validation.pipe';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -15,13 +16,7 @@ async function bootstrap(): Promise<void> {
     credentials: true,
     origin: config.getOrThrow<string>('CORS_ORIGIN'),
   });
-  app.useGlobalPipes(
-    new ValidationPipe({
-      forbidNonWhitelisted: true,
-      transform: true,
-      whitelist: true,
-    }),
-  );
+  app.useGlobalPipes(createValidationPipe());
   setupOpenApi(app);
 
   const port = config.getOrThrow<number>('PORT');
