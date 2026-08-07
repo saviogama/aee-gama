@@ -1650,7 +1650,9 @@ export interface operations {
           'application/json': components['schemas']['Receipt'];
         };
       };
+      401: components['responses']['Unauthorized'];
       404: components['responses']['NotFound'];
+      500: components['responses']['InternalServerError'];
     };
   };
   downloadReceiptPdf: {
@@ -1673,7 +1675,9 @@ export interface operations {
           'application/pdf': string;
         };
       };
+      401: components['responses']['Unauthorized'];
       404: components['responses']['NotFound'];
+      500: components['responses']['InternalServerError'];
     };
   };
   getPublicChildHistory: {

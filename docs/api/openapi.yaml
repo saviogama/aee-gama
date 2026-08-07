@@ -731,6 +731,10 @@ paths:
                 $ref: "#/components/schemas/Receipt"
         "404":
           $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /receipts/{receiptId}/pdf:
     get:
@@ -748,6 +752,10 @@ paths:
                 format: binary
         "404":
           $ref: "#/components/responses/NotFound"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /public/{publicToken}:
     get:

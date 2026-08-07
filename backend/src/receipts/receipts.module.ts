@@ -2,11 +2,14 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentEntity } from '../payments/infrastructure/payment.entity';
 import { ProfessionalReceiptConfig } from './application/professional-receipt-config';
+import { ReceiptRepository } from './application/receipt-repository';
 import { ReceiptWriter } from './application/receipt-writer';
 import { ReceiptsService } from './application/receipts.service';
+import { ReceiptsController } from './api/receipts.controller';
 import { ReceiptArtifactEntity } from './infrastructure/receipt-artifact.entity';
 import { ReceiptEntity } from './infrastructure/receipt.entity';
 import { SignatureImageLoader } from './infrastructure/signature-image-loader';
+import { TypeOrmReceiptRepository } from './infrastructure/typeorm-receipt.repository';
 
 @Module({
   imports: [
@@ -16,10 +19,13 @@ import { SignatureImageLoader } from './infrastructure/signature-image-loader';
       ReceiptArtifactEntity,
     ]),
   ],
+  controllers: [ReceiptsController],
   providers: [
     ProfessionalReceiptConfig,
     SignatureImageLoader,
     ReceiptsService,
+    TypeOrmReceiptRepository,
+    { provide: ReceiptRepository, useExisting: TypeOrmReceiptRepository },
     { provide: ReceiptWriter, useExisting: ReceiptsService },
   ],
   exports: [ReceiptWriter],

@@ -222,6 +222,80 @@ describe('payment confirmation with PostgreSQL', () => {
     expect(await database.getRepository(ReceiptArtifactEntity).count()).toBe(0);
   });
 
+  it('serves authenticated receipt snapshots and stable hash-checked PDF bytes', async () => {
+    const charge = await createCharge('Receipt HTTP', '2026-08-20');
+    const confirmation = await pay(charge.chargeId, TODAY).expect(201);
+    const receiptId = confirmation.body.receipt.id as string;
+
+    await request(app.getHttpServer())
+      .get(`/api/receipts/${receiptId}`)
+      .expect(401)
+      .expect('Content-Type', /application\/problem\+json/);
+    await request(app.getHttpServer())
+      .get(`/api/receipts/${receiptId}/pdf`)
+      .expect(401)
+      .expect('Content-Type', /application\/problem\+json/);
+    for (const suffix of ['', '/pdf']) {
+      await request(app.getHttpServer())
+        .get(`/api/receipts/unavailable${suffix}`)
+        .set('Authorization', authorization)
+        .expect(404)
+        .expect(({ body }) => expect(body.code).toBe('NOT_FOUND'));
+    }
+
+    const online = await request(app.getHttpServer())
+      .get(`/api/receipts/${receiptId}`)
+      .set('Authorization', authorization)
+      .expect(200);
+    expect(online.body).toEqual(confirmation.body.receipt);
+    expect(Object.keys(online.body).sort()).toEqual(
+      [
+        'id',
+        'receiptNumber',
+        'childName',
+        'guardianName',
+        'referenceMonth',
+        'effectiveSessions',
+        'serviceDescription',
+        'amount',
+        'paidOn',
+        'professional',
+        'signatureImageUrl',
+      ].sort(),
+    );
+
+    const first = await request(app.getHttpServer())
+      .get(`/api/receipts/${receiptId}/pdf`)
+      .set('Authorization', authorization)
+      .expect(200)
+      .expect('Content-Type', 'application/pdf')
+      .expect(
+        'Content-Disposition',
+        `attachment; filename="${confirmation.body.receipt.receiptNumber}.pdf"`,
+      );
+    const second = await request(app.getHttpServer())
+      .get(`/api/receipts/${receiptId}/pdf`)
+      .set('Authorization', authorization)
+      .expect(200);
+    expect(Buffer.isBuffer(first.body)).toBe(true);
+    expect(first.body.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(first.body.equals(second.body)).toBe(true);
+    expect(first.headers['content-length']).toBe(first.body.length.toString());
+
+    await database.query(
+      'UPDATE "receipt_artifacts" SET "pdf_bytes" = $1 WHERE "receipt_id" = $2',
+      [Buffer.from('%PDF-corrupted'), receiptId],
+    );
+    await request(app.getHttpServer())
+      .get(`/api/receipts/${receiptId}/pdf`)
+      .set('Authorization', authorization)
+      .expect(500)
+      .expect('Content-Type', /application\/problem\+json/)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({ code: 'INTERNAL_SERVER_ERROR' }),
+      );
+  });
+
   it('keeps receipt snapshots immutable and generates distinct opaque identities and stable PDF artifacts', async () => {
     const first = await createCharge('Snapshot One', '2026-08-20', '850.00');
     const second = await createCharge('Snapshot Two', '2026-08-21', '900.00');
@@ -249,6 +323,19 @@ describe('payment confirmation with PostgreSQL', () => {
       ['Changed Service', first.planId],
     );
     config.set('PROFESSIONAL_NAME', 'Changed Professional');
+
+    await request(app.getHttpServer())
+      .get(`/api/receipts/${firstResult.body.receipt.id}`)
+      .set('Authorization', authorization)
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          childName: 'Snapshot One',
+          guardianName: 'Guardian Snapshot One',
+          serviceDescription: 'AEE',
+          professional: { name: 'Dra. Beatriz Costa' },
+        }),
+      );
 
     const stored = await database.getRepository(ReceiptEntity).findOneByOrFail({
       id: firstResult.body.receipt.id,

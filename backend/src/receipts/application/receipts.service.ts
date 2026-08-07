@@ -2,11 +2,11 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { components } from '../../openapi/generated/schema';
-import { ReceiptArtifactEntity } from '../infrastructure/receipt-artifact.entity';
-import { ReceiptEntity } from '../infrastructure/receipt.entity';
+import { ReceiptNotFoundException } from '../domain/receipt.errors';
 import { createReceiptPdf } from '../infrastructure/receipt-pdf';
 import { SignatureImageLoader } from '../infrastructure/signature-image-loader';
 import { ProfessionalReceiptConfig } from './professional-receipt-config';
+import { type ReceiptRecord, ReceiptRepository } from './receipt-repository';
 import {
   type CreatedReceipt,
   type ReceiptCreationInput,
@@ -18,6 +18,7 @@ export class ReceiptsService extends ReceiptWriter {
   constructor(
     private readonly professionalConfig: ProfessionalReceiptConfig,
     private readonly signatureImages: SignatureImageLoader,
+    private readonly repository: ReceiptRepository,
   ) {
     super();
   }
@@ -52,26 +53,70 @@ export class ReceiptsService extends ReceiptWriter {
       signature,
     );
     const pdfSha256 = createHash('sha256').update(pdfBytes).digest('hex');
-    await manager.getRepository(ReceiptEntity).insert({
+    await this.repository.insert(
+      manager,
+      {
+        id: receipt.id,
+        paymentId: input.paymentId,
+        receiptNumber: receipt.receiptNumber,
+        childName: receipt.childName,
+        guardianName: receipt.guardianName,
+        referenceMonth: receipt.referenceMonth,
+        effectiveSessions: receipt.effectiveSessions,
+        serviceDescription: receipt.serviceDescription,
+        amount: receipt.amount.amount,
+        paidOn: receipt.paidOn,
+        professionalName: receipt.professional.name,
+        professionalRegistration: receipt.professional.registration ?? null,
+        signatureImageUrl: receipt.signatureImageUrl ?? null,
+      },
+      { pdfBytes, pdfSha256 },
+    );
+    return { receipt, pdfBytes, pdfSha256 };
+  }
+
+  async get(id: string): Promise<components['schemas']['Receipt']> {
+    const receipt = await this.repository.findById(id);
+    if (!receipt) throw new ReceiptNotFoundException();
+    return this.toContract(receipt);
+  }
+
+  async download(id: string): Promise<{
+    receiptNumber: string;
+    pdfBytes: Buffer;
+  }> {
+    const receipt = await this.repository.findById(id);
+    if (!receipt) throw new ReceiptNotFoundException();
+    const artifact = await this.repository.findArtifactByReceiptId(id);
+    if (!artifact) throw new Error('Receipt artifact is unavailable.');
+    const actualHash = createHash('sha256')
+      .update(artifact.pdfBytes)
+      .digest('hex');
+    if (actualHash !== artifact.pdfSha256) {
+      throw new Error('Receipt artifact integrity check failed.');
+    }
+    return {
+      receiptNumber: receipt.receiptNumber,
+      pdfBytes: artifact.pdfBytes,
+    };
+  }
+
+  private toContract(receipt: ReceiptRecord): components['schemas']['Receipt'] {
+    return {
       id: receipt.id,
-      paymentId: input.paymentId,
       receiptNumber: receipt.receiptNumber,
       childName: receipt.childName,
       guardianName: receipt.guardianName,
       referenceMonth: receipt.referenceMonth,
       effectiveSessions: receipt.effectiveSessions,
       serviceDescription: receipt.serviceDescription,
-      amount: receipt.amount.amount,
+      amount: { amount: receipt.amount, currency: 'BRL' },
       paidOn: receipt.paidOn,
-      professionalName: receipt.professional.name,
-      professionalRegistration: receipt.professional.registration ?? null,
-      signatureImageUrl: receipt.signatureImageUrl ?? null,
-    });
-    await manager.getRepository(ReceiptArtifactEntity).insert({
-      receiptId: receipt.id,
-      pdfBytes,
-      pdfSha256,
-    });
-    return { receipt, pdfBytes, pdfSha256 };
+      professional: {
+        name: receipt.professionalName,
+        registration: receipt.professionalRegistration,
+      },
+      signatureImageUrl: receipt.signatureImageUrl,
+    };
   }
 }

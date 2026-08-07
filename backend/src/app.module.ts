@@ -15,6 +15,7 @@ import { OpenApiModule } from './openapi/open-api.module';
 import { MonthlyChargesModule } from './monthly-charges/monthly-charges.module';
 import { ServicePlansModule } from './service-plans/service-plans.module';
 import { PaymentsModule } from './payments/payments.module';
+import { ReceiptsModule } from './receipts/receipts.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PaymentsModule } from './payments/payments.module';
     ServicePlansModule,
     MonthlyChargesModule,
     PaymentsModule,
+    ReceiptsModule,
     HealthModule,
     OpenApiModule,
   ],

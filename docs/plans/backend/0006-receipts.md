@@ -1,6 +1,9 @@
 # Receipts Backend Implementation Plan
 
-Status: Draft
+Status: Implemented
+
+Approval date: 2026-08-07
+Completion date: 2026-08-07
 
 ## References
 
@@ -90,3 +93,36 @@ None.
 | `docs/api/openapi.yaml`, generated schema | Modify           | Receipt error contract            |
 | `backend/src/receipts/**`                 | Modify/Create    | Read/download API                 |
 | `backend/src/app.module.ts`               | Modify if needed | Final receipt module registration |
+
+## Completion Report
+
+### Changes
+
+- Added authenticated `getReceipt` and `downloadReceiptPdf` controllers backed
+  only by persisted receipt snapshot and artifact records.
+- Added an insert/read-only receipt repository port and TypeORM adapter with an
+  explicit receipt-column projection and no mutable application operations.
+- Added SHA-256 verification before PDF headers/body, exact stored-byte
+  downloads, safe filenames, and explicit content type, disposition, and length
+  headers.
+- Added the approved receipt `401` and `500` OpenAPI responses and regenerated
+  backend/frontend transport types.
+- Added contract, unit, projection, HTTP, immutable-snapshot, repeat-download,
+  header, authentication, not-found, and corruption regression tests.
+
+### Verification
+
+- `backend`: `npm test -- --runInBand` passed (22 suites, 56 tests).
+- `backend`: `npm run test:integration` passed against isolated migrated
+  PostgreSQL fixtures (5 suites, 29 tests).
+- `backend`: `npm run build`, `npm run lint`, and `npm run format:check` passed.
+- `backend`: `npm run check:api` passed.
+- `frontend`: `npm run check:api` passed.
+
+### Plan Deviations
+
+None.
+
+### Unresolved Issues
+
+None.
