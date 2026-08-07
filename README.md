@@ -35,6 +35,11 @@ terminal take precedence, followed by `backend/.env`, then the root `.env`.
 
 Active environment files are ignored by Git. Do not commit real credentials.
 
+`JWT_ACCESS_SECRET` must be at least 32 random characters.
+`AUTH_REFRESH_TTL_DAYS` defaults to 30. Keep `AUTH_COOKIE_SECURE=false` only
+for local HTTP development; deployments served over HTTPS must set it to
+`true`.
+
 ## Start PostgreSQL
 
 ```text
@@ -55,7 +60,20 @@ Run from `backend/`:
 ```text
 npm ci
 npm run migration:run
+npm run seed:admin
 npm run start:dev
+```
+
+Provision the initial `admin` account after migrations. Supply its password
+only through the seed process environment; the command is idempotent and never
+changes an existing administrator password. This PowerShell example avoids
+putting the password in shell history:
+
+```powershell
+$adminCredential = Get-Credential -UserName admin -Message "Initial administrator password"
+$env:ADMIN_SEED_PASSWORD = $adminCredential.GetNetworkCredential().Password
+npm run seed:admin
+Remove-Item Env:ADMIN_SEED_PASSWORD
 ```
 
 The development API defaults to `http://localhost:8080/api`.
@@ -113,6 +131,8 @@ npm run test:cov
 npm run lint
 npm run format:check
 npm run format
+npm run check:api
+npm run seed:admin
 npm run migration:run
 npm run migration:revert
 ```

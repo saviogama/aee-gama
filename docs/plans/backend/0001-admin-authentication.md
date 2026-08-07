@@ -1,6 +1,9 @@
 # Admin Authentication Backend Implementation Plan
 
-Status: Draft
+Status: Implemented
+
+Approval date: 2026-08-07
+Completion date: 2026-08-07
 
 ## References
 
@@ -120,3 +123,50 @@ None.
 | `backend/src/database/migrations/*-create-auth.ts` | Create | Auth schema                                  |
 | `backend/src/app.module.ts`                        | Modify | Register auth and global guard/filter        |
 | `README.md`                                        | Modify | Seed and auth configuration commands         |
+
+## Completion Report
+
+### Changes
+
+- Added generated backend OpenAPI transport types and synchronization checks
+  without introducing a second contract.
+- Added validated JWT, refresh-session, cookie, and seed configuration plus an
+  idempotent `admin` provisioning command that never overwrites a password.
+- Added the module-local administrator and refresh-session entities,
+  repository, migration, Argon2id password adapter, JWT/random-token adapter,
+  transactional login/rotation/logout services, and current-admin lookup.
+- Added the four approved HTTP operations, scoped rotating refresh cookies,
+  canonical Problem responses, and a global bearer guard whose public and
+  refresh exceptions come from OpenAPI security metadata.
+- Added unit, contract, repository, HTTP, concurrency, storage/logging, and seed
+  CLI verification, including isolated fixtures backed by PostgreSQL.
+
+### Verification
+
+- `backend`: `npm ci` passed and reported zero known vulnerabilities.
+- `backend`: `npm test -- --runInBand` passed (8 suites, 16 tests).
+- `backend`: `npm run test:integration` passed against PostgreSQL (1 suite,
+  8 tests), including migration, login, indistinguishable failures, expiry,
+  concurrent rotation/reuse, logout, bearer/current-admin, persistence, and
+  seed CLI assertions.
+- `backend`: `npm run build`, `npm run lint`, and `npm run format:check` passed.
+- `backend`: `npm run check:api` passed.
+- `frontend`: `npm run check:api` passed.
+- `backend`: `npm audit --json` passed with zero vulnerabilities.
+- `backend`: TypeORM `schema:log` against the migrated isolated database
+  reported that the entity schema is up to date with no queries to execute.
+
+### Plan Deviations
+
+- PostgreSQL rejects `FOR UPDATE` across TypeORM's nullable joined relation.
+  Refresh rotation therefore locks the refresh-session row and loads its
+  administrator separately inside the same transaction; the approved locking,
+  atomicity, behavior, schema, and module boundaries are unchanged.
+- The OpenAPI generator's transitive Redocly parser pinned a vulnerable
+  `js-yaml` patch. The lockfile overrides only that nested parser to compatible
+  patched version 4.3.1, mirroring the repository's existing Swagger parser
+  mitigation; generated output and the canonical contract are unchanged.
+
+### Unresolved Issues
+
+None.

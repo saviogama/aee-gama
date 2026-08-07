@@ -1,15 +1,15 @@
 # Backend Implementation Plans
 
-All plans are drafts and require explicit approval under `docs/workflow.md`
-before their application code is implemented.
+Draft plans require explicit approval under `docs/workflow.md` before their
+application code is implemented.
 
-| Plan                                                                    | Status | Specification                                          |
-| ----------------------------------------------------------------------- | ------ | ------------------------------------------------------ |
-| [0001 — Admin Authentication](./0001-admin-authentication.md)           | Draft  | `docs/specs/backend/0001-admin-authentication.md`      |
-| [0002 — Children Management](./0002-children-management.md)             | Draft  | `docs/specs/backend/0002-children-management.md`       |
-| [0003 — Service Plan Management](./0003-service-plan-management.md)     | Draft  | `docs/specs/backend/0003-service-plan-management.md`   |
-| [0004 — Monthly Charge Management](./0004-monthly-charge-management.md) | Draft  | `docs/specs/backend/0004-monthly-charge-management.md` |
-| [0005 — Payment Confirmation](./0005-payment-confirmation.md)           | Draft  | `docs/specs/backend/0005-payment-confirmation.md`      |
-| [0006 — Receipts](./0006-receipts.md)                                   | Draft  | `docs/specs/backend/0006-receipts.md`                  |
-| [0007 — Admin Dashboard](./0007-admin-dashboard.md)                     | Draft  | `docs/specs/backend/0007-admin-dashboard.md`           |
-| [0008 — Public Child History](./0008-public-child-history.md)           | Draft  | `docs/specs/backend/0008-public-child-history.md`      |
+| Plan                                                                    | Status      | Specification                                          |
+| ----------------------------------------------------------------------- | ----------- | ------------------------------------------------------ |
+| [0001 — Admin Authentication](./0001-admin-authentication.md)           | Implemented | `docs/specs/backend/0001-admin-authentication.md`      |
+| [0002 — Children Management](./0002-children-management.md)             | Draft       | `docs/specs/backend/0002-children-management.md`       |
+| [0003 — Service Plan Management](./0003-service-plan-management.md)     | Draft       | `docs/specs/backend/0003-service-plan-management.md`   |
+| [0004 — Monthly Charge Management](./0004-monthly-charge-management.md) | Draft       | `docs/specs/backend/0004-monthly-charge-management.md` |
+| [0005 — Payment Confirmation](./0005-payment-confirmation.md)           | Draft       | `docs/specs/backend/0005-payment-confirmation.md`      |
+| [0006 — Receipts](./0006-receipts.md)                                   | Draft       | `docs/specs/backend/0006-receipts.md`                  |
+| [0007 — Admin Dashboard](./0007-admin-dashboard.md)                     | Draft       | `docs/specs/backend/0007-admin-dashboard.md`           |
+| [0008 — Public Child History](./0008-public-child-history.md)           | Draft       | `docs/specs/backend/0008-public-child-history.md`      |

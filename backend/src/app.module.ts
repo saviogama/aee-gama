@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from './auth/auth.module';
 import { validateEnvironment } from './config/environment';
 import { environmentFilePaths } from './config/environment-files';
 import { createDatabaseOptions } from './database/database.options';
 import { HealthModule } from './health/health.module';
+import { ProblemExceptionFilter } from './http/problem/problem-exception.filter';
+import { AccessTokenGuard } from './http/security/access-token.guard';
+import { ContractSecurityService } from './http/security/contract-security.service';
 import { OpenApiModule } from './openapi/open-api.module';
 
 @Module({
@@ -25,8 +30,14 @@ import { OpenApiModule } from './openapi/open-api.module';
         autoLoadEntities: true,
       }),
     }),
+    AuthModule,
     HealthModule,
     OpenApiModule,
+  ],
+  providers: [
+    ContractSecurityService,
+    { provide: APP_GUARD, useClass: AccessTokenGuard },
+    { provide: APP_FILTER, useClass: ProblemExceptionFilter },
   ],
 })
 export class AppModule {}

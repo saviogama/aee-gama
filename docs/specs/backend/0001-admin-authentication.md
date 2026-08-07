@@ -1,6 +1,6 @@
 # Backend Spec 0001: Admin Authentication
 
-Status: Draft
+Status: Implemented
 
 ## References
 

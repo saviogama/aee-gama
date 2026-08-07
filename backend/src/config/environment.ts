@@ -3,6 +3,9 @@ export type Environment = {
   DATABASE_URL: string;
   DB_SSL: boolean;
   CORS_ORIGIN: string;
+  JWT_ACCESS_SECRET: string;
+  AUTH_REFRESH_TTL_DAYS: number;
+  AUTH_COOKIE_SECURE: boolean;
 };
 
 export function validateEnvironment(
@@ -38,11 +41,31 @@ export function validateEnvironment(
     throw new Error('CORS_ORIGIN must be a valid URL.');
   }
 
+  const jwtAccessSecret = String(input.JWT_ACCESS_SECRET ?? '');
+  if (jwtAccessSecret.length < 32) {
+    throw new Error('JWT_ACCESS_SECRET must contain at least 32 characters.');
+  }
+
+  const refreshTtlDays = Number(input.AUTH_REFRESH_TTL_DAYS ?? 30);
+  if (!Number.isInteger(refreshTtlDays) || refreshTtlDays < 1) {
+    throw new Error('AUTH_REFRESH_TTL_DAYS must be a positive integer.');
+  }
+
+  const cookieSecureValue = String(
+    input.AUTH_COOKIE_SECURE ?? 'false',
+  ).toLowerCase();
+  if (!['true', 'false'].includes(cookieSecureValue)) {
+    throw new Error('AUTH_COOKIE_SECURE must be true or false.');
+  }
+
   return {
     ...input,
     PORT: port,
     DATABASE_URL: databaseUrl,
     DB_SSL: dbSslValue === 'true',
     CORS_ORIGIN: corsOrigin,
+    JWT_ACCESS_SECRET: jwtAccessSecret,
+    AUTH_REFRESH_TTL_DAYS: refreshTtlDays,
+    AUTH_COOKIE_SECURE: cookieSecureValue === 'true',
   };
 }

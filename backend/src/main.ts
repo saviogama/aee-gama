@@ -1,6 +1,7 @@
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { setupOpenApi } from './openapi/setup-open-api';
 
@@ -9,6 +10,7 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService);
 
   app.setGlobalPrefix('api');
+  app.use(cookieParser());
   app.enableCors({
     credentials: true,
     origin: config.getOrThrow<string>('CORS_ORIGIN'),
