@@ -1,6 +1,9 @@
 # Public Child History Backend Implementation Plan
 
-Status: Draft
+Status: Implemented
+
+Approval date: 2026-08-07
+Completion date: 2026-08-07
 
 ## References
 
@@ -110,3 +113,48 @@ None expected. Preserve `security: []`, `PublicNotFound`, and `500` responses.
 | `backend/src/receipts/**`        | Modify | Ownership-authorized snapshot/PDF reads  |
 | `backend/src/auth/**`            | Modify | Explicit public metadata/guard exception |
 | `backend/src/app.module.ts`      | Modify | Register public module                   |
+
+## Completion Report
+
+### Changes
+
+- Added the public-history business module with explicitly public OpenAPI-backed
+  child-history, receipt JSON, and stable PDF endpoints.
+- Added exported application read contracts in children, monthly charges, and
+  receipts so public orchestration never accesses another module's repositories
+  or entities.
+- Added indexed SHA-256 public-token lookup, constant-shape unavailable paths,
+  the canonical `PUBLIC_NOT_FOUND` Problem, and token-safe unexpected-error
+  logging behavior.
+- Added allowlisted PostgreSQL projections for one current open charge, ordered
+  overdue charges, and ordered paid charges with owned receipt summaries.
+- Added paid-charge/child receipt ownership authorization while reusing the
+  immutable authenticated receipt snapshot, hash verification, PDF bytes, and
+  safe download headers.
+- Added migrations for existing-token hash backfill and the public-history query
+  indexes, plus OpenAPI contract, unit/privacy, real PostgreSQL HTTP, equality,
+  ownership, ordering, empty-state, leakage, error, and query-plan tests.
+
+### Verification
+
+- `backend`: `npm run format:check`, `npm run lint`, and `npm run build` passed.
+- `backend`: `npm test -- --runInBand` passed (26 suites, 64 tests).
+- `backend`: `npm run test:integration` passed against isolated migrated
+  PostgreSQL fixtures (7 suites, 39 tests), including all 6 public-history
+  scenarios.
+- `backend`: `npm run check:api` passed.
+- `backend`: TypeORM schema-builder log against the isolated migrated public
+  history database reported `schema-up-queries=0`.
+- `frontend`: `npm run check:api` passed.
+- `frontend`: targeted public-history and network-mock regression passed (2
+  files, 30 tests).
+- `frontend`: `npm run build` passed; Vite retained its existing advisory about
+  a generated chunk larger than 500 kB.
+
+### Plan Deviations
+
+None.
+
+### Unresolved Issues
+
+None.

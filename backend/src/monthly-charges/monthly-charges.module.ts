@@ -21,6 +21,8 @@ import { MonthlyPauseEntity } from './infrastructure/monthly-pause.entity';
 import { MonthlyChargesRepository } from './infrastructure/monthly-charges.repository';
 import { TypeormDashboardMonthlyChargeQuery } from './infrastructure/typeorm-dashboard-monthly-charge.query';
 import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-monthly-charge-materializer';
+import { PublicMonthlyChargeQuery } from './application/public-monthly-charge.query';
+import { TypeormPublicMonthlyChargeQuery } from './infrastructure/typeorm-public-monthly-charge.query';
 
 @Module({
   imports: [
@@ -53,6 +55,10 @@ import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-month
       useExisting: MonthlyChargesRepository,
     },
     { provide: FinancialHistoryQuery, useExisting: MonthlyChargesService },
+    {
+      provide: PublicMonthlyChargeQuery,
+      useClass: TypeormPublicMonthlyChargeQuery,
+    },
   ],
   exports: [
     MonthlyChargeMaterializer,
@@ -61,6 +67,7 @@ import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-month
     MonthlyChargeClock,
     DashboardMonthlyChargeQuery,
     FinancialHistoryQuery,
+    PublicMonthlyChargeQuery,
   ],
 })
 export class MonthlyChargesModule {}

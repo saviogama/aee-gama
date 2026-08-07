@@ -31,6 +31,11 @@ export abstract class ReceiptRepository {
 
   abstract findById(id: string): Promise<ReceiptRecord | null>;
 
+  abstract findByIdForChild(
+    id: string,
+    childId: string,
+  ): Promise<ReceiptRecord | null>;
+
   abstract findArtifactByReceiptId(
     receiptId: string,
   ): Promise<ReceiptArtifactRecord | null>;

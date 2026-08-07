@@ -10,6 +10,7 @@ import { ReceiptArtifactEntity } from './infrastructure/receipt-artifact.entity'
 import { ReceiptEntity } from './infrastructure/receipt.entity';
 import { SignatureImageLoader } from './infrastructure/signature-image-loader';
 import { TypeOrmReceiptRepository } from './infrastructure/typeorm-receipt.repository';
+import { PublicReceiptReader } from './application/public-receipt.reader';
 
 @Module({
   imports: [
@@ -27,7 +28,8 @@ import { TypeOrmReceiptRepository } from './infrastructure/typeorm-receipt.repos
     TypeOrmReceiptRepository,
     { provide: ReceiptRepository, useExisting: TypeOrmReceiptRepository },
     { provide: ReceiptWriter, useExisting: ReceiptsService },
+    { provide: PublicReceiptReader, useExisting: ReceiptsService },
   ],
-  exports: [ReceiptWriter],
+  exports: [ReceiptWriter, PublicReceiptReader],
 })
 export class ReceiptsModule {}

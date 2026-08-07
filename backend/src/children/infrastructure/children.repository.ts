@@ -6,6 +6,7 @@ import { ChildStateConflictException } from '../domain/children.errors';
 import { ChildEntity } from './child.entity';
 import { GuardianEntity } from './guardian.entity';
 import { PublicLinkEntity } from './public-link.entity';
+import { hashPublicToken } from '../application/public-token-hash';
 
 export type ChildProfileInput = {
   name: string;
@@ -64,6 +65,7 @@ export class ChildrenRepository {
       await manager.getRepository(PublicLinkEntity).insert({
         childId: child.id,
         token,
+        tokenHash: hashPublicToken(token),
         active: true,
         replacedAt: null,
         revokedAt: null,
@@ -125,6 +127,7 @@ export class ChildrenRepository {
       if (!link) throw new Error('Child public link invariant violated.');
       const now = new Date();
       link.token = token;
+      link.tokenHash = hashPublicToken(token);
       link.active = true;
       link.replacedAt = now;
       link.revokedAt = null;

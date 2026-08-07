@@ -17,6 +17,7 @@ import { MonthlyChargesModule } from './monthly-charges/monthly-charges.module';
 import { ServicePlansModule } from './service-plans/service-plans.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ReceiptsModule } from './receipts/receipts.module';
+import { PublicHistoryModule } from './public-history/public-history.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { ReceiptsModule } from './receipts/receipts.module';
     MonthlyChargesModule,
     PaymentsModule,
     ReceiptsModule,
+    PublicHistoryModule,
     DashboardModule,
     HealthModule,
     OpenApiModule,

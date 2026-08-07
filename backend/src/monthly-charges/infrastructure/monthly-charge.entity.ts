@@ -19,6 +19,13 @@ import {
 @Check('CHK_monthly_charges_amount', '"total_amount" > 0')
 @Index('UQ_monthly_charges_decision', ['decisionId'], { unique: true })
 @Index('IDX_monthly_charges_child', ['childId'])
+@Index('IDX_monthly_charges_child_status_due', [
+  'childId',
+  'status',
+  'dueDate',
+  'referenceMonth',
+  'id',
+])
 @Index('IDX_monthly_charges_reference_status_due', () => ({
   referenceMonth: 1,
   status: 1,

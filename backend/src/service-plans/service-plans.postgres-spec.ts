@@ -16,9 +16,11 @@ import { PublicLinkEntity } from '../children/infrastructure/public-link.entity'
 import { loadEnvironmentFiles } from '../config/environment-files';
 import { CreateAuth1786075200000 } from '../database/migrations/1786075200000-create-auth';
 import { CreateChildren1786161600000 } from '../database/migrations/1786161600000-create-children';
+import { AddPublicLinkTokenHash1786161601000 } from '../database/migrations/1786161601000-add-public-link-token-hash';
 import { CreateServicePlans1786248000000 } from '../database/migrations/1786248000000-create-service-plans';
 import { CreateMonthlyCharges1786248001000 } from '../database/migrations/1786248001000-create-monthly-charges';
 import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/1786334400000-extend-monthly-charges';
+import { AddPublicHistoryLookups1786507200000 } from '../database/migrations/1786507200000-add-public-history-lookups';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
@@ -354,9 +356,11 @@ const allEntities = [
 const allMigrations = [
   CreateAuth1786075200000,
   CreateChildren1786161600000,
+  AddPublicLinkTokenHash1786161601000,
   CreateServicePlans1786248000000,
   CreateMonthlyCharges1786248001000,
   ExtendMonthlyCharges1786334400000,
+  AddPublicHistoryLookups1786507200000,
 ];
 
 function planInput() {

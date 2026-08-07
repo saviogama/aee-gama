@@ -69,6 +69,33 @@ export class TypeOrmReceiptRepository extends ReceiptRepository {
     };
   }
 
+  async findByIdForChild(
+    id: string,
+    childId: string,
+  ): Promise<ReceiptRecord | null> {
+    const receipt = await this.receipts
+      .createQueryBuilder('receipt')
+      .innerJoin('receipt.payment', 'payment')
+      .innerJoin('payment.monthlyCharge', 'charge')
+      .select('receipt.id', 'id')
+      .addSelect('receipt.receiptNumber', 'receiptNumber')
+      .addSelect('receipt.childName', 'childName')
+      .addSelect('receipt.guardianName', 'guardianName')
+      .addSelect('receipt.referenceMonth', 'referenceMonth')
+      .addSelect('receipt.effectiveSessions', 'effectiveSessions')
+      .addSelect('receipt.serviceDescription', 'serviceDescription')
+      .addSelect('receipt.amount', 'amount')
+      .addSelect('receipt.paidOn', 'paidOn')
+      .addSelect('receipt.professionalName', 'professionalName')
+      .addSelect('receipt.professionalRegistration', 'professionalRegistration')
+      .addSelect('receipt.signatureImageUrl', 'signatureImageUrl')
+      .where('receipt.id = :id', { id })
+      .andWhere('charge.childId = :childId', { childId })
+      .andWhere("charge.status = 'PAID'")
+      .getRawOne<ReceiptRecord>();
+    return receipt ?? null;
+  }
+
   async findArtifactByReceiptId(
     receiptId: string,
   ): Promise<ReceiptArtifactRecord | null> {

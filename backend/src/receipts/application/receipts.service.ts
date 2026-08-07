@@ -12,9 +12,16 @@ import {
   type ReceiptCreationInput,
   ReceiptWriter,
 } from './receipt-writer';
+import {
+  type PublicReceiptArtifact,
+  PublicReceiptReader,
+} from './public-receipt.reader';
 
 @Injectable()
-export class ReceiptsService extends ReceiptWriter {
+export class ReceiptsService
+  extends ReceiptWriter
+  implements PublicReceiptReader
+{
   constructor(
     private readonly professionalConfig: ProfessionalReceiptConfig,
     private readonly signatureImages: SignatureImageLoader,
@@ -87,14 +94,28 @@ export class ReceiptsService extends ReceiptWriter {
   }> {
     const receipt = await this.repository.findById(id);
     if (!receipt) throw new ReceiptNotFoundException();
-    const artifact = await this.repository.findArtifactByReceiptId(id);
-    if (!artifact) throw new Error('Receipt artifact is unavailable.');
-    const actualHash = createHash('sha256')
-      .update(artifact.pdfBytes)
-      .digest('hex');
-    if (actualHash !== artifact.pdfSha256) {
-      throw new Error('Receipt artifact integrity check failed.');
-    }
+    const artifact = await this.verifiedArtifact(id);
+    return {
+      receiptNumber: receipt.receiptNumber,
+      pdfBytes: artifact.pdfBytes,
+    };
+  }
+
+  async findForChild(
+    childId: string,
+    receiptId: string,
+  ): Promise<components['schemas']['Receipt'] | null> {
+    const receipt = await this.repository.findByIdForChild(receiptId, childId);
+    return receipt ? this.toContract(receipt) : null;
+  }
+
+  async downloadForChild(
+    childId: string,
+    receiptId: string,
+  ): Promise<PublicReceiptArtifact | null> {
+    const receipt = await this.repository.findByIdForChild(receiptId, childId);
+    if (!receipt) return null;
+    const artifact = await this.verifiedArtifact(receiptId);
     return {
       receiptNumber: receipt.receiptNumber,
       pdfBytes: artifact.pdfBytes,
@@ -118,5 +139,19 @@ export class ReceiptsService extends ReceiptWriter {
       },
       signatureImageUrl: receipt.signatureImageUrl,
     };
+  }
+
+  private async verifiedArtifact(
+    receiptId: string,
+  ): Promise<{ pdfBytes: Buffer }> {
+    const artifact = await this.repository.findArtifactByReceiptId(receiptId);
+    if (!artifact) throw new Error('Receipt artifact is unavailable.');
+    const actualHash = createHash('sha256')
+      .update(artifact.pdfBytes)
+      .digest('hex');
+    if (actualHash !== artifact.pdfSha256) {
+      throw new Error('Receipt artifact integrity check failed.');
+    }
+    return { pdfBytes: artifact.pdfBytes };
   }
 }
