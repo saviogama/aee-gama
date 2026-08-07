@@ -1,5 +1,6 @@
 import {
   anchoredDate,
+  businessDate,
   businessMonth,
   dueDate,
   endDate,
@@ -24,6 +25,7 @@ describe('business calendar', () => {
     expect(dueDate('2028-01', 31)).toBe('2028-02-29');
     expect(nextMonth('2026-12')).toBe('2027-01');
     expect(businessMonth(new Date('2026-09-01T01:30:00Z'))).toBe('2026-08');
+    expect(businessDate(new Date('2026-09-01T01:30:00Z'))).toBe('2026-08-31');
   });
 
   it('rejects impossible calendar dates', () => {

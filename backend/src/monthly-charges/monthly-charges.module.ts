@@ -1,20 +1,52 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { FinancialHistoryQuery } from '../children/application/children.ports';
+import { ServicePlanQueriesModule } from '../service-plans/service-plan-queries.module';
+import {
+  MonthlyChargesController,
+  MonthlyDecisionsController,
+} from './api/monthly-charges.controller';
+import {
+  MonthlyChargeClock,
+  SaoPauloMonthlyChargeClock,
+} from './application/monthly-charge-clock';
 import { MonthlyChargeMaterializer } from './application/monthly-charge-materializer';
+import { MonthlyChargeQuery } from './application/monthly-charge-query';
+import { MonthlyChargesService } from './application/monthly-charges.service';
 import { MonthlyChargeEntity } from './infrastructure/monthly-charge.entity';
 import { MonthlyDecisionEntity } from './infrastructure/monthly-decision.entity';
+import { MonthlyPauseEntity } from './infrastructure/monthly-pause.entity';
+import { MonthlyChargesRepository } from './infrastructure/monthly-charges.repository';
 import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-monthly-charge-materializer';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([MonthlyDecisionEntity, MonthlyChargeEntity]),
+    TypeOrmModule.forFeature([
+      MonthlyDecisionEntity,
+      MonthlyChargeEntity,
+      MonthlyPauseEntity,
+    ]),
+    ServicePlanQueriesModule,
   ],
+  controllers: [MonthlyDecisionsController, MonthlyChargesController],
   providers: [
+    MonthlyChargesRepository,
+    MonthlyChargesService,
+    {
+      provide: MonthlyChargeClock,
+      useClass: SaoPauloMonthlyChargeClock,
+    },
     {
       provide: MonthlyChargeMaterializer,
       useClass: TypeormMonthlyChargeMaterializer,
     },
+    { provide: MonthlyChargeQuery, useExisting: MonthlyChargesService },
+    { provide: FinancialHistoryQuery, useExisting: MonthlyChargesService },
   ],
-  exports: [MonthlyChargeMaterializer],
+  exports: [
+    MonthlyChargeMaterializer,
+    MonthlyChargeQuery,
+    FinancialHistoryQuery,
+  ],
 })
 export class MonthlyChargesModule {}

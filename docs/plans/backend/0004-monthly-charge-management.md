@@ -1,6 +1,9 @@
 # Monthly Charge Management Backend Implementation Plan
 
-Status: Draft
+Status: Implemented
+
+Approval date: 2026-08-07
+Completion date: 2026-08-07
 
 ## References
 
@@ -107,3 +110,47 @@ None.
 | `backend/src/service-plans/**`                                | Modify if required | Consume existing materialization port |
 | `backend/src/children/**`                                     | Modify | Bind financial-history eligibility |
 | `backend/src/app.module.ts`                                   | Modify | Register module                    |
+
+## Completion Report
+
+### Changes
+
+- Added authenticated OpenAPI-backed pending, confirmation, pause, charge list,
+  detail, update, and cancellation operations with canonical Problem responses.
+- Added monthly-pause persistence, decision/charge query indexes, and one
+  plan/month decision boundary shared by concurrent confirmation and pause.
+- Added historically eligible open-ended-plan queries, prior serviced-charge
+  suggestions with plan-default fallback, immutable confirmation snapshots, and
+  anchored following-month due dates through an explicit service-plan contract.
+- Added PostgreSQL-side filtering, allowlisted sorting, zero-based pagination,
+  exact decimal-string mapping, date-only projections, and injected Sao Paulo
+  overdue derivation. Payment and receipt projections remain null until their
+  owning approved backend plans are implemented.
+- Added row-locked open-only edits and irreversible cancellation, plus the real
+  monthly-charge financial-history provider used by child deletion eligibility.
+- Added canonical contract coverage and isolated PostgreSQL fixtures for
+  pending history, long-pending cancellation, concurrency, snapshots, filters,
+  pagination, overdue boundaries, numeric precision, validation, and immutable
+  states.
+
+### Verification
+
+- `backend`: `npm run test:integration` passed against isolated PostgreSQL
+  fixtures (4 suites, 23 tests), including parallel confirm/pause single-winner
+  assertions and the full monthly-charge HTTP/repository matrix.
+- `backend`: `npm test -- --runInBand` passed (14 suites, 36 tests).
+- `backend`: `npm run build`, `npm run lint`, and `npm run format:check` passed.
+- `backend`: `npm run check:api` passed.
+- `frontend`: `npm run check:api` passed.
+- `backend`: `npm audit --json` passed with zero vulnerabilities.
+- `backend`: TypeORM `schema:log` against the migrated isolated monthly-charge
+  database reported that the entity schema is up to date with no queries to
+  execute.
+
+### Plan Deviations
+
+None.
+
+### Unresolved Issues
+
+None.

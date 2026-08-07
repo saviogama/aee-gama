@@ -14,12 +14,14 @@ import { CreateAuth1786075200000 } from '../database/migrations/1786075200000-cr
 import { CreateChildren1786161600000 } from '../database/migrations/1786161600000-create-children';
 import { CreateServicePlans1786248000000 } from '../database/migrations/1786248000000-create-service-plans';
 import { CreateMonthlyCharges1786248001000 } from '../database/migrations/1786248001000-create-monthly-charges';
+import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/1786334400000-extend-monthly-charges';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
 import { createValidationPipe } from '../http/validation/validation.pipe';
 import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
 import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
+import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
 import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
 import {
   CurrentServicePlanQuery,
@@ -86,6 +88,7 @@ describe('children management with PostgreSQL', () => {
             ServicePlanEntity,
             MonthlyDecisionEntity,
             MonthlyChargeEntity,
+            MonthlyPauseEntity,
           ],
         }),
         AuthModule,
@@ -396,12 +399,14 @@ async function prepareTestDatabase(): Promise<string> {
       ServicePlanEntity,
       MonthlyDecisionEntity,
       MonthlyChargeEntity,
+      MonthlyPauseEntity,
     ],
     migrations: [
       CreateAuth1786075200000,
       CreateChildren1786161600000,
       CreateServicePlans1786248000000,
       CreateMonthlyCharges1786248001000,
+      ExtendMonthlyCharges1786334400000,
     ],
   });
   await migration.initialize();

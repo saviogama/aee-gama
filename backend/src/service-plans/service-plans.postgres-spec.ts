@@ -18,6 +18,7 @@ import { CreateAuth1786075200000 } from '../database/migrations/1786075200000-cr
 import { CreateChildren1786161600000 } from '../database/migrations/1786161600000-create-children';
 import { CreateServicePlans1786248000000 } from '../database/migrations/1786248000000-create-service-plans';
 import { CreateMonthlyCharges1786248001000 } from '../database/migrations/1786248001000-create-monthly-charges';
+import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/1786334400000-extend-monthly-charges';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
@@ -25,6 +26,7 @@ import { createValidationPipe } from '../http/validation/validation.pipe';
 import type { MonthlyChargeMaterializer } from '../monthly-charges/application/monthly-charge-materializer';
 import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
 import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
+import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
 import { FixedEndMaterializerService } from './application/fixed-end-materializer.service';
 import { ServicePlanEntity } from './infrastructure/service-plan.entity';
 import { ServicePlansRepository } from './infrastructure/service-plans.repository';
@@ -346,6 +348,7 @@ const allEntities = [
   ServicePlanEntity,
   MonthlyDecisionEntity,
   MonthlyChargeEntity,
+  MonthlyPauseEntity,
 ];
 
 const allMigrations = [
@@ -353,6 +356,7 @@ const allMigrations = [
   CreateChildren1786161600000,
   CreateServicePlans1786248000000,
   CreateMonthlyCharges1786248001000,
+  ExtendMonthlyCharges1786334400000,
 ];
 
 function planInput() {

@@ -12,6 +12,7 @@ import { ProblemExceptionFilter } from './http/problem/problem-exception.filter'
 import { AccessTokenGuard } from './http/security/access-token.guard';
 import { ContractSecurityService } from './http/security/contract-security.service';
 import { OpenApiModule } from './openapi/open-api.module';
+import { MonthlyChargesModule } from './monthly-charges/monthly-charges.module';
 import { ServicePlansModule } from './service-plans/service-plans.module';
 
 @Module({
@@ -35,6 +36,7 @@ import { ServicePlansModule } from './service-plans/service-plans.module';
     AuthModule,
     ChildrenModule,
     ServicePlansModule,
+    MonthlyChargesModule,
     HealthModule,
     OpenApiModule,
   ],

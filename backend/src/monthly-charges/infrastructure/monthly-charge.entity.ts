@@ -19,6 +19,17 @@ import {
 @Check('CHK_monthly_charges_amount', '"total_amount" > 0')
 @Index('UQ_monthly_charges_decision', ['decisionId'], { unique: true })
 @Index('IDX_monthly_charges_child', ['childId'])
+@Index('IDX_monthly_charges_reference_status_due', () => ({
+  referenceMonth: 1,
+  status: 1,
+  dueDate: 1,
+  id: 1,
+}))
+@Index(
+  'IDX_monthly_charges_plan_history',
+  () => ({ servicePlanId: 1, referenceMonth: -1 }),
+  { where: `"status" <> 'CANCELED'` },
+)
 export class MonthlyChargeEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
