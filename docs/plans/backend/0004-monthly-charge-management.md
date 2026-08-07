@@ -29,9 +29,10 @@ snapshots, derived overdue, editing, and irreversible cancellation.
 ## Current State
 
 - OpenAPI/frontend define all read/mutation behavior and filter/sort shapes.
-- Service-plan plan requires a charge-materialization port for first/fixed-end
-  charges.
-- No monthly decision or charge schema exists.
+- Service-plan plan introduces the charge-materialization port and minimal
+  monthly-decision/monthly-charge schema for first/fixed-end charges.
+- Pause persistence, pending decisions, administrative charge queries, and
+  charge mutations do not yet exist.
 
 ## Assumptions
 
@@ -51,8 +52,9 @@ None.
 
 ## Proposed Changes
 
-- Add monthly-decision, charge, and pause schema/entities/repositories.
-- Implement service-plan charge-materialization application adapter.
+- Extend monthly-decision/charge persistence and repositories with pause and
+  charge-management behavior.
+- Reuse the service-plan charge-materialization application adapter.
 - Implement pending derivation/suggestions and confirm/pause transactions.
 - Implement allowlisted SQL filters/sorts/page projections and derived overdue.
 - Implement open-only patch/cancel with row locks/state conflicts.
@@ -60,15 +62,16 @@ None.
 ## Contract Changes
 
 - HTTP API: None expected; confirm documented `404/409/422/401/500` coverage.
-- Persistence: monthly-decision, monthly-charge, and monthly-pause tables/indexes.
+- Persistence: extend the existing monthly-decision/monthly-charge foundation
+  and add monthly-pause tables/indexes.
 - Internal contracts: materialization, financial-history check, dashboard query,
   and current-plan snapshot inputs.
 
 ## Implementation Steps
 
 1. Audit OpenAPI operation/errors and add DTO/Problem contract tests.
-2. Create migration/entities with numeric/state/decision constraints.
-3. Implement reusable snapshot/due-date materialization service and plan port.
+2. Extend migrations/entities with pause and charge-management constraints.
+3. Reuse and verify the snapshot/due-date materialization service and plan port.
 4. Implement pending query and suggestion fallback using prior charge history.
 5. Implement concurrent confirm/pause single-winner transactions.
 6. Implement list/detail SQL projections, filters, sorts, pagination, overdue.
@@ -100,7 +103,7 @@ None.
 | Path                                                          | Action | Reason                             |
 | ------------------------------------------------------------- | ------ | ---------------------------------- |
 | `backend/src/monthly-charges/**`                              | Create | Monthly financial module           |
-| `backend/src/database/migrations/*-create-monthly-charges.ts` | Create | Decision/charge/pause schema       |
-| `backend/src/service-plans/**`                                | Modify | Bind materialization port          |
+| `backend/src/database/migrations/*-extend-monthly-charges.ts` | Create | Pause and charge-management schema |
+| `backend/src/service-plans/**`                                | Modify if required | Consume existing materialization port |
 | `backend/src/children/**`                                     | Modify | Bind financial-history eligibility |
 | `backend/src/app.module.ts`                                   | Modify | Register module                    |

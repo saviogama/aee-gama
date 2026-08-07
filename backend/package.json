@@ -21,7 +21,8 @@
     "migration:generate": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:generate",
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert",
-    "seed:admin": "ts-node src/auth/infrastructure/seed-admin.ts"
+    "seed:admin": "ts-node src/auth/infrastructure/seed-admin.ts",
+    "materialize:service-plans": "ts-node src/service-plans/infrastructure/run-materializer.ts"
   },
   "dependencies": {
     "@nestjs/common": "11.1.28",
@@ -29,6 +30,7 @@
     "@nestjs/core": "11.1.28",
     "@nestjs/jwt": "11.0.2",
     "@nestjs/platform-express": "11.1.28",
+    "@nestjs/schedule": "6.1.0",
     "@nestjs/swagger": "11.4.6",
     "@nestjs/typeorm": "11.0.3",
     "argon2": "0.44.0",

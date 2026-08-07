@@ -10,6 +10,12 @@ export abstract class FinancialHistoryQuery {
   abstract hasFinancialHistory(childId: string): Promise<boolean>;
 }
 
+export type ChildAvailability = 'available' | 'archived' | 'missing';
+
+export abstract class ChildAvailabilityQuery {
+  abstract findAvailability(childId: string): Promise<ChildAvailability>;
+}
+
 export class NoCurrentServicePlanQuery extends CurrentServicePlanQuery {
   findCurrentForChild(): Promise<null> {
     return Promise.resolve(null);
