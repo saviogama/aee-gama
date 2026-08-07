@@ -126,8 +126,22 @@ export class MonthlyChargesService
       serviceDescription: charge.serviceDescription,
       plannedSessions: charge.plannedSessions,
       effectiveSessions: charge.effectiveSessions,
-      payment: null,
-      receipt: null,
+      payment:
+        charge.paymentId &&
+        charge.paymentPaidOn &&
+        charge.paymentAmount &&
+        charge.paymentCreatedAt
+          ? {
+              id: charge.paymentId,
+              paidOn: charge.paymentPaidOn,
+              amount: { amount: charge.paymentAmount, currency: 'BRL' },
+              createdAt: charge.paymentCreatedAt.toISOString(),
+            }
+          : null,
+      receipt:
+        charge.receiptId && charge.receiptNumber
+          ? { id: charge.receiptId, receiptNumber: charge.receiptNumber }
+          : null,
     };
   }
 
@@ -171,7 +185,7 @@ export class MonthlyChargesService
       dueDate: charge.dueDate,
       status: charge.status,
       overdue: charge.status === 'OPEN' && charge.dueDate < this.clock.today(),
-      paidOn: null,
+      paidOn: charge.paymentPaidOn,
     };
   }
 

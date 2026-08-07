@@ -11,6 +11,7 @@ import {
   SaoPauloMonthlyChargeClock,
 } from './application/monthly-charge-clock';
 import { MonthlyChargeMaterializer } from './application/monthly-charge-materializer';
+import { MonthlyChargePaymentWriter } from './application/monthly-charge-payment-writer';
 import { MonthlyChargeQuery } from './application/monthly-charge-query';
 import { MonthlyChargesService } from './application/monthly-charges.service';
 import { MonthlyChargeEntity } from './infrastructure/monthly-charge.entity';
@@ -41,11 +42,17 @@ import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-month
       useClass: TypeormMonthlyChargeMaterializer,
     },
     { provide: MonthlyChargeQuery, useExisting: MonthlyChargesService },
+    {
+      provide: MonthlyChargePaymentWriter,
+      useExisting: MonthlyChargesRepository,
+    },
     { provide: FinancialHistoryQuery, useExisting: MonthlyChargesService },
   ],
   exports: [
     MonthlyChargeMaterializer,
     MonthlyChargeQuery,
+    MonthlyChargePaymentWriter,
+    MonthlyChargeClock,
     FinancialHistoryQuery,
   ],
 })

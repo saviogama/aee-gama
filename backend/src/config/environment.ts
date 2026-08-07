@@ -7,6 +7,9 @@ export type Environment = {
   AUTH_REFRESH_TTL_DAYS: number;
   AUTH_COOKIE_SECURE: boolean;
   PUBLIC_APP_URL: string;
+  PROFESSIONAL_NAME: string;
+  PROFESSIONAL_REGISTRATION: string | null;
+  PROFESSIONAL_SIGNATURE_IMAGE_URL: string | null;
 };
 
 export function validateEnvironment(
@@ -70,6 +73,28 @@ export function validateEnvironment(
     throw new Error('PUBLIC_APP_URL must use the http or https protocol.');
   }
 
+  const professionalName = String(input.PROFESSIONAL_NAME ?? '').trim();
+  if (!professionalName) {
+    throw new Error('PROFESSIONAL_NAME must not be empty.');
+  }
+  const professionalRegistration =
+    String(input.PROFESSIONAL_REGISTRATION ?? '').trim() || null;
+  const signatureImageUrl =
+    String(input.PROFESSIONAL_SIGNATURE_IMAGE_URL ?? '').trim() || null;
+  if (signatureImageUrl) {
+    let parsedSignatureUrl: URL;
+    try {
+      parsedSignatureUrl = new URL(signatureImageUrl);
+    } catch {
+      throw new Error('PROFESSIONAL_SIGNATURE_IMAGE_URL must be a valid URL.');
+    }
+    if (!['http:', 'https:'].includes(parsedSignatureUrl.protocol)) {
+      throw new Error(
+        'PROFESSIONAL_SIGNATURE_IMAGE_URL must use the http or https protocol.',
+      );
+    }
+  }
+
   return {
     ...input,
     PORT: port,
@@ -80,5 +105,8 @@ export function validateEnvironment(
     AUTH_REFRESH_TTL_DAYS: refreshTtlDays,
     AUTH_COOKIE_SECURE: cookieSecureValue === 'true',
     PUBLIC_APP_URL: publicAppUrl.replace(/\/$/, ''),
+    PROFESSIONAL_NAME: professionalName,
+    PROFESSIONAL_REGISTRATION: professionalRegistration,
+    PROFESSIONAL_SIGNATURE_IMAGE_URL: signatureImageUrl,
   };
 }

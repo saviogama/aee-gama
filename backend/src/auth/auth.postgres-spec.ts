@@ -321,6 +321,7 @@ function runSeedCommand(databaseUrl: string, password: string): string {
         JWT_ACCESS_SECRET: ACCESS_SECRET,
         AUTH_REFRESH_TTL_DAYS: '30',
         AUTH_COOKIE_SECURE: 'false',
+        PROFESSIONAL_NAME: 'Test Professional',
         ADMIN_SEED_PASSWORD: password,
       },
     },

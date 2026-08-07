@@ -19,6 +19,7 @@ import { CreateChildren1786161600000 } from '../database/migrations/178616160000
 import { CreateServicePlans1786248000000 } from '../database/migrations/1786248000000-create-service-plans';
 import { CreateMonthlyCharges1786248001000 } from '../database/migrations/1786248001000-create-monthly-charges';
 import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/1786334400000-extend-monthly-charges';
+import { CreatePaymentsReceipts1786420800000 } from '../database/migrations/1786420800000-create-payments-receipts';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
@@ -28,6 +29,9 @@ import { MonthlyChargeClock } from './application/monthly-charge-clock';
 import { MonthlyChargeEntity } from './infrastructure/monthly-charge.entity';
 import { MonthlyDecisionEntity } from './infrastructure/monthly-decision.entity';
 import { MonthlyPauseEntity } from './infrastructure/monthly-pause.entity';
+import { PaymentEntity } from '../payments/infrastructure/payment.entity';
+import { ReceiptEntity } from '../receipts/infrastructure/receipt.entity';
+import { ReceiptArtifactEntity } from '../receipts/infrastructure/receipt-artifact.entity';
 
 jest.setTimeout(120_000);
 
@@ -390,6 +394,9 @@ const allEntities = [
   MonthlyDecisionEntity,
   MonthlyChargeEntity,
   MonthlyPauseEntity,
+  PaymentEntity,
+  ReceiptEntity,
+  ReceiptArtifactEntity,
 ];
 
 const allMigrations = [
@@ -398,6 +405,7 @@ const allMigrations = [
   CreateServicePlans1786248000000,
   CreateMonthlyCharges1786248001000,
   ExtendMonthlyCharges1786334400000,
+  CreatePaymentsReceipts1786420800000,
 ];
 
 async function prepareTestDatabase(): Promise<string> {

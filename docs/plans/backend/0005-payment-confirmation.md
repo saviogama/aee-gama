@@ -1,6 +1,9 @@
 # Payment Confirmation Backend Implementation Plan
 
-Status: Draft
+Status: Implemented
+
+Approval date: 2026-08-07
+Completion date: 2026-08-07
 
 ## References
 
@@ -112,3 +115,51 @@ None.
 | `backend/src/monthly-charges/**`                                | Modify | Paid transition application contract       |
 | `backend/src/config/**`, `backend/.env.example`                 | Modify | Professional snapshot config               |
 | `backend/src/app.module.ts`                                     | Modify | Register modules                           |
+
+## Completion Report
+
+### Changes
+
+- Added the authenticated OpenAPI-backed payment-confirmation operation with
+  Sao Paulo date validation, required irreversible consent, exact full-amount
+  snapshots, explicit `404/409/422` Problems, and no-idempotency-key retry
+  semantics.
+- Added payment, immutable receipt snapshot, and stored PDF artifact entities
+  plus a migration enforcing unique charge/payment/receipt/artifact ownership.
+- Added explicit monthly-charge payment and receipt-creation application
+  contracts, with row locking and charge/payment/receipt/PDF persistence in one
+  PostgreSQL transaction.
+- Added validated professional identity/signature configuration, random opaque
+  receipt identities with at least 128 bits of entropy, validated PNG/JPEG
+  signature loading, deterministic server-side PDF generation, and SHA-256
+  artifact hashing.
+- Added paid payment/receipt projections and paid-date filtering/sorting to
+  monthly-charge reads, the approved payment `404` response, regenerated
+  frontend/backend transport types, and contract tests.
+- Added isolated unit and real-PostgreSQL verification for state/date behavior,
+  exact decimal amounts, concurrency, rollback, snapshot immutability, identity
+  uniqueness, signature validation, and PDF stability/integrity.
+
+### Verification
+
+- `backend`: `npm test -- --runInBand` passed (18 suites, 46 tests).
+- `backend`: `npm run test:integration` passed against isolated PostgreSQL
+  fixtures (5 suites, 28 tests), including payment state/date HTTP matrices,
+  exact high-precision amount snapshots, concurrent single-winner behavior,
+  forced artifact-generation rollback, immutable snapshots, distinct receipt
+  identities, and stored PDF/hash assertions.
+- `backend`: `npm run build`, `npm run lint`, and `npm run format:check` passed.
+- `backend`: `npm run check:api` passed.
+- `frontend`: `npm run check:api` passed.
+- `backend`: `npm audit --json` passed with zero vulnerabilities.
+- `backend`: TypeORM `schema:log` against the migrated isolated payment test
+  database reported that the entity schema is up to date with no queries to
+  execute.
+
+### Plan Deviations
+
+None.
+
+### Unresolved Issues
+
+None.

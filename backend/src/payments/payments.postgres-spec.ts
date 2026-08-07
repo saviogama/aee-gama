@@ -1,0 +1,380 @@
+import { type INestApplication } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AuthModule } from '../auth/auth.module';
+import { AdministratorEntity } from '../auth/infrastructure/administrator.entity';
+import { AuthTokenService } from '../auth/infrastructure/auth-token.service';
+import { RefreshSessionEntity } from '../auth/infrastructure/refresh-session.entity';
+import { ChildrenModule } from '../children/children.module';
+import { ChildEntity } from '../children/infrastructure/child.entity';
+import { GuardianEntity } from '../children/infrastructure/guardian.entity';
+import { PublicLinkEntity } from '../children/infrastructure/public-link.entity';
+import { loadEnvironmentFiles } from '../config/environment-files';
+import { CreateAuth1786075200000 } from '../database/migrations/1786075200000-create-auth';
+import { CreateChildren1786161600000 } from '../database/migrations/1786161600000-create-children';
+import { CreateMonthlyCharges1786248001000 } from '../database/migrations/1786248001000-create-monthly-charges';
+import { CreateServicePlans1786248000000 } from '../database/migrations/1786248000000-create-service-plans';
+import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/1786334400000-extend-monthly-charges';
+import { CreatePaymentsReceipts1786420800000 } from '../database/migrations/1786420800000-create-payments-receipts';
+import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
+import { AccessTokenGuard } from '../http/security/access-token.guard';
+import { ContractSecurityService } from '../http/security/contract-security.service';
+import { createValidationPipe } from '../http/validation/validation.pipe';
+import { MonthlyChargeClock } from '../monthly-charges/application/monthly-charge-clock';
+import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
+import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
+import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
+import { ReceiptArtifactEntity } from '../receipts/infrastructure/receipt-artifact.entity';
+import { ReceiptEntity } from '../receipts/infrastructure/receipt.entity';
+import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
+import { PaymentEntity } from './infrastructure/payment.entity';
+import { PaymentsModule } from './payments.module';
+
+jest.setTimeout(120_000);
+
+const ACCESS_SECRET = 'payment-integration-secret-at-least-32-chars';
+const TODAY = '2026-08-15';
+
+describe('payment confirmation with PostgreSQL', () => {
+  let app: INestApplication;
+  let database: DataSource;
+  let config: ConfigService;
+  let authorization: string;
+
+  beforeAll(async () => {
+    const databaseUrl = await prepareTestDatabase();
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [
+            () => ({
+              JWT_ACCESS_SECRET: ACCESS_SECRET,
+              AUTH_REFRESH_TTL_DAYS: 30,
+              AUTH_COOKIE_SECURE: false,
+              PUBLIC_APP_URL: 'https://public.example',
+              PROFESSIONAL_NAME: 'Dra. Beatriz Costa',
+              PROFESSIONAL_REGISTRATION: 'CRP 12345',
+              PROFESSIONAL_SIGNATURE_IMAGE_URL: null,
+            }),
+          ],
+        }),
+        TypeOrmModule.forRoot({
+          type: 'postgres',
+          url: databaseUrl,
+          synchronize: false,
+          entities: allEntities,
+        }),
+        AuthModule,
+        ChildrenModule,
+        PaymentsModule,
+      ],
+      providers: [
+        ContractSecurityService,
+        { provide: APP_GUARD, useClass: AccessTokenGuard },
+        { provide: APP_FILTER, useClass: ProblemExceptionFilter },
+      ],
+    })
+      .overrideProvider(MonthlyChargeClock)
+      .useValue({ today: () => TODAY })
+      .compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(createValidationPipe());
+    await app.init();
+    database = app.get(DataSource);
+    config = app.get(ConfigService);
+    authorization = `Bearer ${await app.get(AuthTokenService).issueAccessToken({
+      id: '00000000-0000-4000-8000-000000000001',
+      username: 'admin',
+    })}`;
+  });
+
+  beforeEach(async () => {
+    config.set('PROFESSIONAL_NAME', 'Dra. Beatriz Costa');
+    config.set('PROFESSIONAL_REGISTRATION', 'CRP 12345');
+    config.set('PROFESSIONAL_SIGNATURE_IMAGE_URL', null);
+    await database.query(
+      'TRUNCATE TABLE "receipt_artifacts", "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
+    );
+  });
+
+  afterAll(async () => app?.close());
+
+  it('accepts past/today dates for open and overdue charges and snapshots the exact full decimal amount', async () => {
+    const overdue = await createCharge(
+      'Overdue',
+      '2026-07-01',
+      '999999999999.99',
+    );
+    const open = await createCharge('Open', '2026-08-20', '10.10');
+
+    const past = await pay(overdue.chargeId, '2026-08-01').expect(201);
+    expect(past.body).toMatchObject({
+      monthlyCharge: {
+        id: overdue.chargeId,
+        status: 'PAID',
+        overdue: false,
+        paidOn: '2026-08-01',
+        totalAmount: { amount: '999999999999.99', currency: 'BRL' },
+      },
+      payment: {
+        paidOn: '2026-08-01',
+        amount: { amount: '999999999999.99', currency: 'BRL' },
+      },
+      receipt: {
+        childName: 'Overdue',
+        guardianName: 'Guardian Overdue',
+        amount: { amount: '999999999999.99', currency: 'BRL' },
+        professional: {
+          name: 'Dra. Beatriz Costa',
+          registration: 'CRP 12345',
+        },
+      },
+    });
+    await pay(open.chargeId, TODAY).expect(201);
+
+    await request(app.getHttpServer())
+      .get(`/api/monthly-charges/${overdue.chargeId}`)
+      .set('Authorization', authorization)
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          status: 'PAID',
+          paidOn: '2026-08-01',
+          payment: past.body.payment,
+          receipt: {
+            id: past.body.receipt.id,
+            receiptNumber: past.body.receipt.receiptNumber,
+          },
+        }),
+      );
+    await request(app.getHttpServer())
+      .get('/api/monthly-charges?paidMonth=2026-08&sort=paidOn,desc')
+      .set('Authorization', authorization)
+      .expect(200)
+      .expect(({ body }) => expect(body.items).toHaveLength(2));
+  });
+
+  it('returns the approved missing, validation, consent, and immutable-state Problems', async () => {
+    await pay('00000000-0000-4000-8000-000000000099', TODAY).expect(404);
+    const future = await createCharge('Future', '2026-08-20');
+    await pay(future.chargeId, '2026-08-16')
+      .expect(422)
+      .expect(({ body }) =>
+        expect(body.fieldErrors).toEqual([
+          expect.objectContaining({ field: 'paidOn' }),
+        ]),
+      );
+    await request(app.getHttpServer())
+      .post(`/api/monthly-charges/${future.chargeId}/payment`)
+      .set('Authorization', authorization)
+      .send({ paidOn: TODAY, irreversibleConfirmation: false })
+      .expect(422)
+      .expect(({ body }) =>
+        expect(body.fieldErrors).toEqual([
+          expect.objectContaining({ field: 'irreversibleConfirmation' }),
+        ]),
+      );
+    await pay(future.chargeId, TODAY).expect(201);
+    await pay(future.chargeId, TODAY)
+      .expect(409)
+      .expect(({ body }) => expect(body.code).toBe('STATE_CONFLICT'));
+    const canceled = await createCharge('Canceled', '2026-08-20');
+    await request(app.getHttpServer())
+      .post(`/api/monthly-charges/${canceled.chargeId}/cancel`)
+      .set('Authorization', authorization)
+      .expect(200);
+    await pay(canceled.chargeId, TODAY).expect(409);
+  });
+
+  it('allows one concurrent winner and creates one payment, receipt, and artifact', async () => {
+    const charge = await createCharge('Race', '2026-08-20');
+    const responses = await Promise.all([
+      pay(charge.chargeId, TODAY),
+      pay(charge.chargeId, TODAY),
+    ]);
+    expect(responses.map((item) => item.status).sort()).toEqual([201, 409]);
+    expect(await database.getRepository(PaymentEntity).count()).toBe(1);
+    expect(await database.getRepository(ReceiptEntity).count()).toBe(1);
+    expect(await database.getRepository(ReceiptArtifactEntity).count()).toBe(1);
+  });
+
+  it('rolls back the paid transition and every record when PDF/signature generation fails', async () => {
+    const charge = await createCharge('Rollback', '2026-08-20');
+    config.set(
+      'PROFESSIONAL_SIGNATURE_IMAGE_URL',
+      'http://127.0.0.1:1/signature.png',
+    );
+    await pay(charge.chargeId, TODAY).expect(500);
+    expect(
+      await database.getRepository(MonthlyChargeEntity).findOneByOrFail({
+        id: charge.chargeId,
+      }),
+    ).toMatchObject({ status: 'OPEN' });
+    expect(await database.getRepository(PaymentEntity).count()).toBe(0);
+    expect(await database.getRepository(ReceiptEntity).count()).toBe(0);
+    expect(await database.getRepository(ReceiptArtifactEntity).count()).toBe(0);
+  });
+
+  it('keeps receipt snapshots immutable and generates distinct opaque identities and stable PDF artifacts', async () => {
+    const first = await createCharge('Snapshot One', '2026-08-20', '850.00');
+    const second = await createCharge('Snapshot Two', '2026-08-21', '900.00');
+    const firstResult = await pay(first.chargeId, TODAY).expect(201);
+    const secondResult = await pay(second.chargeId, TODAY).expect(201);
+    expect(firstResult.body.receipt.id).not.toBe(secondResult.body.receipt.id);
+    expect(firstResult.body.receipt.receiptNumber).not.toBe(
+      secondResult.body.receipt.receiptNumber,
+    );
+    expect(firstResult.body.receipt.id).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(firstResult.body.receipt.receiptNumber).toMatch(
+      /^REC-[0-9A-F]{32}$/,
+    );
+
+    await database.query('UPDATE "children" SET "name" = $1 WHERE "id" = $2', [
+      'Changed Child',
+      first.childId,
+    ]);
+    await database.query(
+      'UPDATE "guardians" SET "name" = $1 WHERE "child_id" = $2',
+      ['Changed Guardian', first.childId],
+    );
+    await database.query(
+      'UPDATE "service_plans" SET "description" = $1 WHERE "id" = $2',
+      ['Changed Service', first.planId],
+    );
+    config.set('PROFESSIONAL_NAME', 'Changed Professional');
+
+    const stored = await database.getRepository(ReceiptEntity).findOneByOrFail({
+      id: firstResult.body.receipt.id,
+    });
+    expect(stored).toMatchObject({
+      childName: 'Snapshot One',
+      guardianName: 'Guardian Snapshot One',
+      serviceDescription: 'AEE',
+      professionalName: 'Dra. Beatriz Costa',
+    });
+    const artifact = await database
+      .getRepository(ReceiptArtifactEntity)
+      .findOneByOrFail({ receiptId: stored.id });
+    expect(artifact.pdfBytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(artifact.pdfSha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  async function createCharge(
+    name: string,
+    startDate: string,
+    amount = '850.00',
+  ): Promise<{ childId: string; planId: string; chargeId: string }> {
+    const child = await request(app.getHttpServer())
+      .post('/api/children')
+      .set('Authorization', authorization)
+      .send({
+        name,
+        birthDate: '2018-01-01',
+        guardian: { name: `Guardian ${name}`, phone: '11999999999' },
+      })
+      .expect(201);
+    const plan = await request(app.getHttpServer())
+      .post(`/api/children/${child.body.id}/service-plans`)
+      .set('Authorization', authorization)
+      .send({
+        description: 'AEE',
+        startDate,
+        endMonth: null,
+        plannedSessions: 4,
+        defaultMonthlyAmount: { amount, currency: 'BRL' },
+      })
+      .expect(201);
+    const charge = await database
+      .getRepository(MonthlyChargeEntity)
+      .findOneByOrFail({ servicePlanId: plan.body.id });
+    return {
+      childId: child.body.id as string,
+      planId: plan.body.id as string,
+      chargeId: charge.id,
+    };
+  }
+
+  function pay(chargeId: string, paidOn: string) {
+    return request(app.getHttpServer())
+      .post(`/api/monthly-charges/${chargeId}/payment`)
+      .set('Authorization', authorization)
+      .send({ paidOn, irreversibleConfirmation: true });
+  }
+});
+
+const allEntities = [
+  AdministratorEntity,
+  RefreshSessionEntity,
+  ChildEntity,
+  GuardianEntity,
+  PublicLinkEntity,
+  ServicePlanEntity,
+  MonthlyDecisionEntity,
+  MonthlyChargeEntity,
+  MonthlyPauseEntity,
+  PaymentEntity,
+  ReceiptEntity,
+  ReceiptArtifactEntity,
+];
+
+const allMigrations = [
+  CreateAuth1786075200000,
+  CreateChildren1786161600000,
+  CreateServicePlans1786248000000,
+  CreateMonthlyCharges1786248001000,
+  ExtendMonthlyCharges1786334400000,
+  CreatePaymentsReceipts1786420800000,
+];
+
+async function prepareTestDatabase(): Promise<string> {
+  const loaded = loadEnvironmentFiles({});
+  const sourceUrl = process.env.TEST_DATABASE_URL ?? loaded.DATABASE_URL;
+  if (!sourceUrl)
+    throw new Error('DATABASE_URL is required for PostgreSQL tests.');
+  const target = new URL(sourceUrl);
+  if (!process.env.TEST_DATABASE_URL) {
+    target.pathname = `/${target.pathname.slice(1)}_payments_0005_test`;
+  }
+  const databaseName = target.pathname.slice(1);
+  if (!/^[A-Za-z0-9_]+$/.test(databaseName)) {
+    throw new Error('Test database name contains unsupported characters.');
+  }
+  const administrative = new URL(sourceUrl);
+  administrative.pathname = '/postgres';
+  const admin = new DataSource({
+    type: 'postgres',
+    url: administrative.toString(),
+  });
+  await admin.initialize();
+  try {
+    const existing = (await admin.query(
+      'SELECT 1 FROM pg_database WHERE datname = $1',
+      [databaseName],
+    )) as unknown[];
+    if (existing.length === 0)
+      await admin.query(`CREATE DATABASE "${databaseName}"`);
+  } finally {
+    await admin.destroy();
+  }
+  const migration = new DataSource({
+    type: 'postgres',
+    url: target.toString(),
+    synchronize: false,
+    entities: allEntities,
+    migrations: allMigrations,
+  });
+  await migration.initialize();
+  try {
+    await migration.runMigrations();
+  } finally {
+    await migration.destroy();
+  }
+  return target.toString();
+}
