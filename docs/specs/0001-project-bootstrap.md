@@ -1,25 +1,28 @@
 # Spec 0001: Project Bootstrap
 
-Status: Draft
+Status: Implemented
 
 ## References
 
 - [`../stack.md`](../stack.md)
+- [`../api/openapi.yaml`](../api/openapi.yaml)
 - [`../adr/0001-frontend-domain-oriented-structure.md`](../adr/0001-frontend-domain-oriented-structure.md)
 - [`../adr/0002-frontend-module-boundaries.md`](../adr/0002-frontend-module-boundaries.md)
 - [`../adr/0003-separate-frontend-presentation-and-behavior.md`](../adr/0003-separate-frontend-presentation-and-behavior.md)
+- [`../adr/0004-backend-modular-structure.md`](../adr/0004-backend-modular-structure.md)
+- [`../adr/0005-openapi-contract-first.md`](../adr/0005-openapi-contract-first.md)
+- [`../adr/0006-node-nestjs-backend.md`](../adr/0006-node-nestjs-backend.md)
 
 ## Goal
 
-Bootstrap a clean, development-ready monorepo containing:
+Provide a development-ready monorepo containing:
 
-- a React frontend;
-- a Spring Boot backend;
+- an independent React frontend;
+- an independent Node.js/NestJS backend;
 - PostgreSQL through Docker Compose;
 - environment-based configuration;
-- working build, test, lint, and formatting commands.
-
-The result must contain only the structure and infrastructure required to begin feature development.
+- reproducible build, test, lint, and formatting commands;
+- one canonical OpenAPI contract shared by both applications.
 
 ## Repository Structure
 
@@ -35,247 +38,112 @@ The result must contain only the structure and infrastructure required to begin 
 └── README.md
 ```
 
-The frontend and backend are independently managed applications.
-
-Do not add a root package manager or monorepo orchestration tool.
+The applications have separate npm manifests and lockfiles. Do not add a root
+package manager, workspace, or monorepo orchestration tool.
 
 ## Root Requirements
 
-### Environment Template
-
-Provide a root `.env.example` containing the variables required by Docker Compose and the backend.
-
-Values must be safe examples and must not contain real credentials.
-
-### Documentation
-
-The root `README.md` must document:
-
-- prerequisites;
-- environment setup;
-- how to start PostgreSQL;
-- how to start the backend;
-- how to start the frontend;
-- build, test, lint, and formatting commands.
+- `.env.example` contains only safe local examples for Compose and the backend.
+- `compose.yaml` runs PostgreSQL with a named volume and health check.
+- active environment files, dependencies, builds, coverage, and generated
+  Storybook output are ignored.
+- `README.md` documents prerequisites, setup, startup order, migrations, API
+  documentation, and application-local quality commands.
 
 ## Frontend Requirements
 
-Create the frontend under `frontend/` using:
+The frontend remains the React/Vite application defined in
+[`../stack.md`](../stack.md) and the accepted frontend ADRs.
 
-- React 19.2.7;
-- Vite;
-- TypeScript;
-- React Router v8.3.0 (stable);
-- TanStack Query;
-- Axios;
-- Zustand;
-- Zod;
-- Tailwind CSS;
-- shadcn/ui;
-- React Hook Form;
-- Vitest;
-- Testing Library;
-- ESLint;
-- Prettier;
-- Storybook.
+The bootstrap must provide:
 
-Commit the selected package-manager lockfile.
+- npm lockfile and application-local commands;
+- TypeScript, Vite, Vitest, ESLint, Prettier, Tailwind, shadcn/ui, and Storybook
+  configuration;
+- `@/*` mapped to `frontend/src/*` in all relevant tools;
+- Zod-validated `VITE_API_URL` configuration;
+- a shared Axios instance and TanStack Query provider;
+- route composition outside presentation components;
+- OpenAPI-derived transport types and a freshness check;
+- MSW at the network boundary for local/test/Storybook scenarios;
+- tests that do not require a live backend.
 
-### Structure
-
-Use the minimum initial structure:
-
-```text
-frontend/
-├── .env.example
-├── .storybook/
-├── public/
-├── src/
-│   ├── app/
-│   │   ├── providers/
-│   │   ├── routes/
-│   │   └── App.tsx
-│   ├── shared/
-│   │   ├── services/
-│   │   └── utils/
-│   ├── styles/
-│   ├── env.ts
-│   ├── main.tsx
-│   └── vite-env.d.ts
-├── components.json
-├── eslint.config.*
-├── index.html
-├── package.json
-├── prettier.config.*
-├── tsconfig.json
-└── vite.config.*
-```
-
-Create additional directories only when required by actual code.
-
-Do not create empty business domains during bootstrap.
-
-### Application Composition
-
-The initial application must:
-
-- start through Vite;
-- render a minimal placeholder route;
-- define routes outside presentation components;
-- provide a shared TanStack Query client;
-- compose application-wide providers under `app/providers`;
-- keep `main.tsx` limited to application bootstrap.
-
-### Environment Configuration
-
-Define and validate frontend environment variables through Zod.
-
-At minimum, support:
-
-```text
-VITE_API_URL
-```
-
-Invalid required configuration must fail with a clear error during startup or build.
-
-Application code must not access `import.meta.env` outside the environment configuration module.
-
-### HTTP Client
-
-Provide a shared Axios client configured with the validated API URL.
-
-Components must not use Axios directly.
-
-Do not add interceptors, authentication handling, retry policies, or error normalization during bootstrap.
-
-### Imports
-
-Configure the alias:
-
-```text
-@/*
-```
-
-It must resolve to `frontend/src/*` in:
-
-- TypeScript;
-- Vite;
-- Vitest;
-- Storybook.
-
-Configure shadcn/ui aliases consistently with the frontend ADRs:
-
-- shared UI components under `@/shared/components/ui`;
-- shared utilities under `@/shared/utils`.
-
-### Styling
-
-Configure Tailwind CSS and shadcn/ui.
-
-Keep global styles under `src/styles`.
-
-Remove generated logos, demo assets, example counters, and other Vite starter content.
-
-### Testing
-
-Configure Vitest with Testing Library and DOM matchers.
-
-Include focused tests proving that:
-
-- the root application route renders;
-- application providers can be mounted;
-- environment parsing rejects invalid required configuration.
-
-Tests must not require the backend or external network access.
-
-### Code Quality
-
-Provide commands for:
-
-- development;
-- production build;
-- tests;
-- linting;
-- formatting check;
-- formatting write;
-- Storybook development;
-- Storybook production build.
-
-ESLint and Prettier must not define conflicting formatting rules.
-
-### Storybook
-
-Configure Storybook for the Vite application with:
-
-- project aliases;
-- Tailwind global styles;
-- required application decorators.
-
-Remove generated demonstration stories and assets.
-
-The Storybook production build must succeed even when no feature stories exist.
+Frontend application code must not read `import.meta.env` outside its dedicated
+environment module and must not branch on mock mode.
 
 ## Backend Requirements
 
+### Toolchain
+
 Create the backend under `backend/` using:
 
-- Java 21;
-- Spring Boot 4.x;
-- Maven Wrapper;
-- Spring MVC;
-- Spring Validation;
-- Spring Data JPA;
-- Hibernate;
-- Spring Security;
-- PostgreSQL;
-- Flyway.
-
-Use the Maven Wrapper for every documented Maven command.
+- Node.js 24 or newer;
+- TypeScript;
+- NestJS 11 with the Express platform;
+- npm with a committed `package-lock.json`;
+- `@nestjs/config`;
+- `class-validator` and `class-transformer`;
+- `@nestjs/swagger`;
+- `@nestjs/typeorm`, TypeORM, and PostgreSQL;
+- Jest, Supertest, ESLint, and Prettier.
 
 ### Structure
 
-Use a minimal package structure:
+Use only the structure required by the bootstrap:
 
 ```text
 backend/
-├── .mvn/
 ├── src/
-│   ├── main/
-│   │   ├── java/<base-package>/
-│   │   │   ├── Application.java
-│   │   │   ├── config/
-│   │   │   └── health/
-│   │   └── resources/
-│   │       ├── db/migration/
-│   │       └── application.yml
-│   └── test/
-│       └── java/<base-package>/
-├── mvnw
-├── mvnw.cmd
-└── pom.xml
+│   ├── config/
+│   ├── database/
+│   │   └── migrations/
+│   ├── health/
+│   ├── openapi/
+│   ├── app.module.ts
+│   └── main.ts
+├── .env.example
+├── eslint.config.mjs
+├── nest-cli.json
+├── package.json
+├── package-lock.json
+├── prettier.config.mjs
+├── tsconfig.build.json
+└── tsconfig.json
 ```
 
-Do not create business modules, generic layers, repositories, entities, or services without an actual feature requirement.
+Do not create business modules, entities, repositories, generic layers, or fake
+migrations during bootstrap.
 
 ### Configuration
 
-Configure the datasource through environment variables.
-
-At minimum, support:
+Validate configuration at startup. Support at least:
 
 ```text
-DB_URL
-DB_USERNAME
-DB_PASSWORD
+DATABASE_URL
+DB_SSL
+PORT
+CORS_ORIGIN
 ```
 
-Do not commit credentials or provide production-like default secrets.
+- `DATABASE_URL` must use `postgres://` or `postgresql://`.
+- `DB_SSL` must be boolean-like and defaults to `false` locally.
+- `PORT` defaults to `8080` and must be a valid TCP port.
+- `CORS_ORIGIN` is a single validated origin and credentials are allowed for
+  the future refresh-cookie flow.
+- Exported process variables take precedence over `backend/.env`, which takes
+  precedence over the root `.env`; runtime and migration commands use the same
+  loading order.
+- Secrets and production credentials must not be committed.
 
-Use Flyway as the only mechanism for application-owned schema migrations.
+### Persistence
 
-Disable automatic Hibernate schema creation and updates.
+- Configure PostgreSQL through TypeORM.
+- Keep `synchronize: false` and `migrationsRun: false` in runtime configuration.
+- Use committed TypeORM migrations for every application-owned schema change.
+- Provide application-local commands to generate, run, and revert migrations.
+- No bootstrap command or test may invent application tables.
 
-### Health Endpoint
+### HTTP Bootstrap
 
 Provide:
 
@@ -291,117 +159,65 @@ Expected response:
 }
 ```
 
-The endpoint must not require authentication.
+The endpoint is public. Unconfigured routes remain unavailable.
 
-### Security
+### OpenAPI And Swagger
 
-Include Spring Security with a minimal explicit configuration.
+- `docs/api/openapi.yaml` remains the sole contract source.
+- Expose the canonical document at `GET /api/openapi.yaml`.
+- Expose Swagger UI at `/swagger` using that parsed document.
+- Do not generate or merge a second contract from controller decorators.
 
-During bootstrap:
+### Testing And Quality
 
-- allow unauthenticated access to `/api/health`;
-- deny access to endpoints not explicitly allowed;
-- do not add users, tokens, or login flows;
-- do not add permissive global security rules;
-- do not add permissive global CORS configuration.
+Provide backend-local commands for:
 
-### Testing
+- development and production startup;
+- production build;
+- unit/HTTP tests and coverage;
+- linting;
+- formatting check/write;
+- TypeORM migration generation/run/revert.
 
 Include focused tests proving that:
 
-- `/api/health` returns HTTP 200 and the expected response;
-- `/api/health` is publicly accessible;
-- an unconfigured endpoint is not publicly exposed.
-
-The default test suite must not require a running PostgreSQL instance unless a test explicitly covers database integration.
-
-## Development Database
-
-Provide `compose.yaml` with a PostgreSQL service.
-
-The service must:
-
-- use a pinned major PostgreSQL version;
-- read credentials and database name from environment variables;
-- persist data in a named volume;
-- expose a health check;
-- avoid hard-coded real credentials.
-
-Docker Compose is responsible only for development infrastructure.
-
-Frontend and backend application containers are out of scope.
+- invalid required environment configuration fails clearly;
+- `GET /api/health` returns the exact public payload;
+- the canonical OpenAPI document and Swagger UI are served;
+- an unconfigured route returns `404`;
+- the default suite does not require PostgreSQL.
 
 ## Acceptance Criteria
 
-### Repository
-
-- The repository contains independent `frontend/` and `backend/` applications.
-- Required setup and commands are documented in the root README.
-- No secrets or active environment files are committed.
-- No generated starter examples or unrelated boilerplate remain.
-
-### Frontend
-
-- Dependencies match `docs/stack.md`.
-- The development server starts successfully.
-- The production build succeeds.
-- The application renders its initial route.
-- Environment variables are validated through Zod.
-- The shared Axios client uses the validated API URL.
-- TanStack Query and React Router are configured.
-- Tailwind CSS and shadcn/ui are configured.
-- Tests pass.
-- Linting and formatting checks pass.
-- The Storybook production build succeeds.
-
-### Backend
-
-- The project compiles with Java 21 through Maven Wrapper.
-- Dependencies match `docs/stack.md`.
-- The application starts against the Docker Compose PostgreSQL service.
-- Flyway is enabled.
-- Hibernate schema generation is disabled.
-- `/api/health` returns the expected public response.
-- Other endpoints are denied unless explicitly configured.
-- Tests pass.
-
-### Development Environment
-
-- Docker Compose starts a healthy PostgreSQL instance.
-- Backend configuration is supplied through environment variables.
-- A developer can start the complete local environment by following the README.
+- The repository contains independent frontend and backend npm applications and
+  no root orchestrator.
+- `npm ci`, build, tests, lint, and formatting checks succeed in each
+  application using the committed lockfiles.
+- PostgreSQL is configurable through the documented local Compose service.
+- Backend configuration fails fast for an invalid database URL.
+- TypeORM schema synchronization is disabled and migrations are the only schema
+  evolution path.
+- `GET /api/health` returns `{ "status": "ok" }` without authentication.
+- Swagger UI renders the checked-in OpenAPI contract.
+- Frontend generated API types remain synchronized with that contract.
+- No Java, Spring Boot, Maven, JPA, Hibernate, or Flyway bootstrap remains.
+- Setup and verification commands are documented from a clean checkout.
 
 ## Non-Goals
 
-This bootstrap does not include:
+- business feature implementation;
+- application database tables or seed data;
+- administrator authentication implementation;
+- root workspaces or orchestration;
+- CI/CD, deployment, observability, or application containers;
+- a framework-generated replacement for the canonical OpenAPI contract.
 
-- business features or domain modules;
-- authentication or authorization flows;
-- database entities or business tables;
-- API error-handling conventions;
-- state stores without a concrete use case;
-- forms or schemas without a concrete use case;
-- reusable design-system components;
-- generated API clients;
-- CI/CD pipelines;
-- deployment infrastructure;
-- frontend or backend Docker images;
-- observability or production monitoring;
-- speculative abstractions.
+## Resolved Decisions
 
-## Open Decisions
-
-### Frontend Package Manager
-
-Select one package manager and commit its lockfile.
-
-Recommended default: `npm`.
-
-### Java Project Coordinates
-
-Define before implementation:
-
-- Maven `groupId`;
-- Maven `artifactId`;
-- Java base package;
-- application name.
+- Backend package name: `aee-gama-backend`.
+- Package manager: npm.
+- HTTP adapter: Express.
+- API prefix: `/api`.
+- Default port: `8080`.
+- Persistence: TypeORM with PostgreSQL and committed migrations.
+- Canonical docs: `/api/openapi.yaml` and `/swagger`.

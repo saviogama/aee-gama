@@ -1,33 +1,39 @@
 # AEE Gestão
 
 Development bootstrap for the AEE management application. The repository is a
-monorepo with independently managed `frontend/` and `backend/` applications.
+monorepo with independently managed `frontend/` and `backend/` npm applications.
 
 ## Prerequisites
 
 - Node.js 24 or newer and npm.
-- Java 21.
 - Docker Desktop with Docker Compose.
 
-The frontend uses React 19.2.7, Vite, TypeScript, React Router 8.3.0, TanStack Query,
-Axios, Zustand, Zod, Tailwind CSS, shadcn/ui, React Hook Form, Vitest,
-Testing Library, ESLint, Prettier, and Storybook. The backend uses Java 21,
-Spring Boot 4, Spring MVC, Spring Security, Spring Data JPA, Hibernate,
-Flyway, and PostgreSQL.
+The frontend uses React, Vite, TypeScript, React Router, TanStack Query, Axios,
+Zustand, Zod, Tailwind CSS, shadcn/ui, React Hook Form, Vitest, Testing Library,
+ESLint, Prettier, and Storybook.
+
+The backend uses TypeScript, NestJS 11, Express, TypeORM, PostgreSQL, Jest,
+Supertest, ESLint, and Prettier.
 
 ## Environment setup
 
-Copy the safe example files before starting an application:
+Copy the safe example files before starting the applications:
 
-```text
-copy .env.example .env
-copy frontend\.env.example frontend\.env.local
+```powershell
+Copy-Item .env.example .env
+Copy-Item frontend/.env.example frontend/.env.local
 ```
 
-The root `.env` supplies PostgreSQL and backend values. It is ignored by Git.
-The frontend `.env.local` supplies `VITE_API_URL`; set `VITE_ENABLE_MSW=true`
-only when local development, tests, or Storybook should use the network-level
-MSW health mock.
+The root `.env` supplies Docker Compose and default backend values. An optional
+`backend/.env`, copied from `backend/.env.example`, may override those backend
+defaults for one developer without duplicating Compose configuration.
+`frontend/.env.local` supplies `VITE_API_URL`; enable `VITE_ENABLE_MSW` only
+when the frontend should use its network-level mocks.
+
+For backend startup and TypeORM commands, variables already exported in the
+terminal take precedence, followed by `backend/.env`, then the root `.env`.
+
+Active environment files are ignored by Git. Do not commit real credentials.
 
 ## Start PostgreSQL
 
@@ -36,40 +42,42 @@ docker compose --env-file .env up -d
 docker compose ps
 ```
 
-Wait for the `postgres` service to report `healthy` before starting the
-backend. Stop it with `docker compose --env-file .env down`.
+Wait for the `postgres` service to report `healthy`. Stop it with:
+
+```text
+docker compose --env-file .env down
+```
 
 ## Start the backend
 
-Set the backend variables in the terminal that will run Maven. PowerShell:
+Run from `backend/`:
 
-```powershell
-$env:DB_URL = "jdbc:postgresql://localhost:5432/aee_gama"
-$env:DB_USERNAME = "aee_gama"
-$env:DB_PASSWORD = "local_development_only"
-.\backend\mvnw.cmd -f backend\pom.xml spring-boot:run
+```text
+npm ci
+npm run migration:run
+npm run start:dev
 ```
 
-On macOS/Linux, export the same three variables and run:
+The development API defaults to `http://localhost:8080/api`.
 
-```bash
-./backend/mvnw -f backend/pom.xml spring-boot:run
-```
+- Health: `GET http://localhost:8080/api/health`
+- Canonical OpenAPI: `http://localhost:8080/api/openapi.yaml`
+- Swagger UI: `http://localhost:8080/swagger`
 
-The public health endpoint is `GET http://localhost:8080/api/health`. Swagger
-UI is available at `http://localhost:8080/swagger-ui.html` and displays the
-canonical `docs/api/openapi.yaml` contract.
+The backend reads the canonical `docs/api/openapi.yaml`; it does not generate a
+second contract from controllers.
 
 ## Start the frontend
 
+Run from `frontend/`:
+
 ```text
-cd frontend
 npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:4173`. The initial route is `/`. The explicit port
-avoids Windows-reserved port ranges that can include Vite's default port 5173.
+Open `http://127.0.0.1:4173`. The explicit port avoids Windows-reserved port
+ranges that can include Vite's default port 5173.
 
 ## Frontend commands
 
@@ -90,24 +98,40 @@ npm run check:api
 
 `generate:api` regenerates transport types from `docs/api/openapi.yaml`.
 `check:api` verifies that the committed generated types are current. No
-generated API client is used. MSW intercepts HTTP at the network boundary.
+generated API client is used. MSW intercepts HTTP only at the network boundary.
 
 ## Backend commands
 
-Run these from `backend/` (PowerShell uses `mvnw.cmd`):
+Run these from `backend/`:
 
 ```text
-./mvnw test
-./mvnw verify
-./mvnw spring-boot:run
+npm run start:dev
+npm run build
+npm run start:prod
+npm test
+npm run test:cov
+npm run lint
+npm run format:check
+npm run format
+npm run migration:run
+npm run migration:revert
 ```
 
-The default test suite uses MVC slices and does not require PostgreSQL. The
-application uses Flyway for schema migrations and disables Hibernate schema
-creation and updates.
+Generate a named migration after changing entities:
+
+```text
+npm run migration:generate -- src/database/migrations/<MigrationName>
+```
+
+TypeORM runtime synchronization is disabled. Every application-owned schema
+change must be represented by a committed migration.
+
+The default backend test suite exercises configuration, health, the canonical
+OpenAPI resource, and Swagger without requiring PostgreSQL.
 
 ## Repository guidance
 
 Architecture, API conventions, feature specifications, and the implementation
-workflow are documented under `docs/`. The approved bootstrap plan is
-`docs/plans/0001-project-bootstrap.md`.
+workflow are documented under `docs/`. Backend specifications are under
+`docs/specs/backend/`; their implementation plans are under
+`docs/plans/backend/`.

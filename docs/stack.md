@@ -49,26 +49,37 @@ The project is maintained as a monorepo with independent frontend and backend ap
 
 ### Core
 
-- Java 21
-- Spring Boot 4.x
-- Maven Wrapper
+- Node.js 24 or newer
+- TypeScript
+- NestJS 11
+- npm
 
-Use the included Maven Wrapper instead of relying on a system Maven installation.
+Use the committed `backend/package-lock.json` and `npm ci` for reproducible
+installs. The frontend and backend remain independently managed npm
+applications; there is no root workspace or monorepo orchestrator.
 
-### Spring Modules
+### NestJS Modules
 
-- Spring MVC
-- Spring Validation
-- Spring Data JPA
-- Hibernate
-- Spring Security
+- `@nestjs/platform-express` for HTTP
+- `@nestjs/config` for validated environment configuration
+- `class-validator` and `class-transformer` for request validation
+- `@nestjs/swagger` for Swagger UI backed by the canonical OpenAPI document
+- `@nestjs/typeorm` and TypeORM for persistence
 
 ### Persistence
 
 - PostgreSQL
-- Flyway for versioned database migrations
+- TypeORM migrations for versioned database changes
 
-Database schema changes must be introduced through Flyway migrations.
+Database schema changes must be introduced through committed TypeORM migrations.
+Runtime schema synchronization is forbidden.
+
+### Testing And Quality
+
+- Jest
+- Supertest
+- ESLint
+- Prettier
 
 ## Development Environment
 

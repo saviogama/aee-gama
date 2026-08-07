@@ -4,18 +4,9 @@ info:
   title: AEE Management API
   version: 0.1.0
   description: |
-    Draft contract for the AEE monthly charge, payment, and receipt system.
+    Canonical contract for the AEE monthly charge, payment, and receipt system.
 
-    This document uses the proposed conventions in `docs/api/conventions.md`.
-    Proposed conventions require explicit approval before implementation.
-
-x-status: Draft
-x-pending-approval:
-  - Identifier representation
-  - Money representation
-  - Error format
-  - Pagination format
-  - Persisted status names
+x-status: Accepted
 
 servers:
   - url: /api
@@ -1033,7 +1024,8 @@ components:
 
     ChildSummary:
       type: object
-      required: [id, name, birthDate, guardianName, archived, currentServicePlan]
+      required:
+        [id, name, birthDate, guardianName, archived, currentServicePlan]
       properties:
         id:
           type: string

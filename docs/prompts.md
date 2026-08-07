@@ -4,7 +4,7 @@
 
 Plan the implementation of:
 
-docs\specs\<spec.md>
+docs\specs\<area>\<spec.md>
 
 Follow Phase 1 of docs/workflow.md.
 
@@ -13,7 +13,7 @@ OpenAPI operations, and only the repository code relevant to the task.
 
 Create or update:
 
-docs/plans/frontend/<spec.md>
+docs/plans/<area>/<spec.md>
 
 Do not implement application code.
 
@@ -24,7 +24,7 @@ review.
 
 Revise the implementation plan at:
 
-docs/plans/frontend/<spec.md>
+docs/plans/<area>/<spec.md>
 
 Apply the decisions below, update affected implementation and verification
 steps, and recheck the plan against the specification, OpenAPI contract, and
@@ -45,7 +45,7 @@ First update its status to Approved and record the approval date.
 
 After that, implement the approved plan:
 
-docs/plans/frontend/<spec.md>
+docs/plans/<area>/<spec.md>
 
 Follow Phase 2 of docs/workflow.md.
 
@@ -54,8 +54,9 @@ referenced by it.
 
 Execute only the approved scope. Do not redesign or expand the solution.
 
-Use the OpenAPI contract and network-level mocks. Do not place mock behavior
-inside components, hooks, or services.
+Use the OpenAPI contract. Frontend implementations use network-level mocks;
+backend implementations use isolated unit/integration fixtures and a real
+PostgreSQL instance only where the approved verification requires it.
 
 Run every verification defined in the plan.
 

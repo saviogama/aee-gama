@@ -18,12 +18,11 @@ replay_pid*
 *.properties.local
 *.yml.local
 
-backend/target/
-backend/target/
-backend/build/
-backend/out/
-backend/.gradle/
-backend/dependency-reduced-pom.xml
+backend/node_modules/
+backend/dist/
+backend/coverage/
+backend/.env*
+!backend/.env.example
 
 frontend/node_modules/
 frontend/dist/

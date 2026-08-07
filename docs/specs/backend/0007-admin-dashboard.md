@@ -1,0 +1,79 @@
+# Backend Spec 0007: Admin Dashboard
+
+Status: Draft
+
+## References
+
+- [`../../glossary.md`](../../glossary.md)
+- [`../../api/openapi.yaml`](../../api/openapi.yaml)
+- [`../../api/conventions.md`](../../api/conventions.md)
+- [`../../adr/0004-backend-modular-structure.md`](../../adr/0004-backend-modular-structure.md)
+- [`../../adr/0005-openapi-contract-first.md`](../../adr/0005-openapi-contract-first.md)
+- Frontend behavior: [`../frontend/0002-admin-dashboard.md`](../frontend/0002-admin-dashboard.md)
+
+## Goal
+
+Provide authoritative monthly operational metrics while existing list
+operations provide the dashboard's bounded actionable sections.
+
+## API Operations
+
+- `getDashboardSummary`
+- Uses existing `listPendingMonthlyConfirmations` and `listMonthlyCharges`
+  operations for actionable lists; it does not duplicate those schemas.
+
+## Metric Definitions
+
+For selected `month` (`YYYY-MM`):
+
+- `activeServicePlans`: plans whose lifecycle covers the selected reference
+  month and which were not canceled before that month;
+- `expectedRevenue`: sum of non-canceled charges whose reference month is the
+  selected month;
+- `receivedRevenue`: sum of payments whose actual `paidOn` month is selected,
+  regardless of charge reference month;
+- `openCharges`: `OPEN` charges in the selected reference month;
+- `overdueCharges`: those selected-month open charges whose due date is before
+  the current Sao Paulo business date;
+- `paidChargesForMonth`: `PAID` charges whose reference month is selected;
+- `pendingMonthlyConfirmations`: pending open-ended-plan decisions for selected
+  month.
+
+Zero is valid data. Money is aggregated as PostgreSQL numeric and serialized as
+a two-decimal BRL string.
+
+## Actionable Query Requirements
+
+- Pending: all pending decisions for selected month.
+- Overdue: selected-month overdue charges sorted `dueDate,asc`.
+- Upcoming: first five selected-month `OPEN`, non-overdue charges sorted
+  `dueDate,asc`.
+- Recent payments: first five charges paid in the selected actual-payment month
+  sorted `paidOn,desc`.
+- Apply filters/sorts/limits in PostgreSQL and return the standard existing
+  operation contracts.
+
+## Security And Consistency
+
+- All operations require administrator bearer authentication.
+- Validate month before querying and never coerce invalid values silently.
+- `getDashboardSummary` executes its related aggregates against one consistent
+  database snapshot so individual fields do not contradict one another.
+- The frontend's separate list requests may complete independently; each is
+  authoritative for its own query time.
+
+## Acceptance Criteria
+
+- Every metric follows the stated reference-month versus paid-month definition.
+- Canceled charges do not contribute expected revenue.
+- Empty months return zero-valued valid responses.
+- Upcoming/recent list limits and server ordering are deterministic.
+- Overdue uses the Sao Paulo business date and is not persisted.
+- Tests cover empty/mixed months, cross-month payments, canceled exclusions,
+  date boundary, numeric precision, and authentication.
+
+## Non-Goals
+
+- charts, forecasting, reports, exports;
+- cached/materialized analytics in the initial implementation;
+- financial collection or automatic reconciliation.

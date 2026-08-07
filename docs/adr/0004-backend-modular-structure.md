@@ -2,6 +2,7 @@
 
 Status: Accepted
 Date: 2026-08-01
+Amended: 2026-08-07 for the NestJS migration
 
 ## Context
 
@@ -14,20 +15,23 @@ without requiring broad repository exploration.
 
 ## Decision
 
-Organize the Spring Boot application primarily by business module.
+Organize the NestJS application primarily by business module.
 
-The application remains a single deployable Spring Boot service.
+The application remains a single deployable NestJS service.
 
 ```text
-<base-package>/
-├── Application.java
+src/
+├── app.module.ts
+├── main.ts
 ├── config/
+├── database/
 ├── health/
-└── <module>/
+└── <business-module>/
     ├── api/
     ├── application/
     ├── domain/
-    └── infrastructure/
+    ├── infrastructure/
+    └── <business-module>.module.ts
 ```
 
 Create modules and internal directories only when required by actual code.
@@ -36,13 +40,14 @@ Do not create empty modules or layers during bootstrap.
 
 ### Application Root
 
-`Application.java` must remain in the root package so that Spring component
-scanning covers the application packages.
+`AppModule` is the composition root. `main.ts` contains only process/bootstrap
+concerns and must not contain business behavior.
 
 Application-wide configuration belongs in `config`.
 
-Technical capabilities such as health checks may have their own root module
-when they do not belong to a business domain.
+Technical capabilities such as health checks, canonical OpenAPI serving, and
+database configuration may have root modules when they do not belong to a
+business domain.
 
 ### Business Modules
 
@@ -66,8 +71,8 @@ Do not create global application packages such as:
 
 Contains inbound interfaces, including:
 
-- Spring MVC controllers;
-- request and response models;
+- NestJS controllers;
+- request DTOs and response mapping;
 - HTTP validation;
 - mapping between HTTP contracts and application inputs.
 
@@ -99,8 +104,8 @@ Do not create domain abstractions when the feature has no domain behavior.
 
 Contains technical implementations, including:
 
-- Spring Data JPA repositories;
-- persistence mapping;
+- TypeORM repositories and entities;
+- persistence mapping and migration-facing details;
 - external API clients;
 - adapters for infrastructure services.
 
@@ -115,6 +120,10 @@ Cross-module interaction must occur through an explicit application-level
 contract exposed by the target module.
 
 Avoid circular module dependencies.
+
+NestJS modules export only explicit application-level providers needed by other
+modules. Do not export repositories or entities as a shortcut around the
+boundary.
 
 Move orchestration involving multiple modules to an explicit application
 service rather than allowing modules to depend freely on each other.

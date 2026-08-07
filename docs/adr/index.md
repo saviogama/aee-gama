@@ -9,3 +9,4 @@ Only ADRs with status `Accepted` define current architectural constraints.
 | [0003 — Separate frontend presentation from behavior](./0003-separate-frontend-presentation-and-behavior.md) | Accepted | Application structure |
 | [0004 — Organize Backend by Business Module](./0004-backend-modular-structure.md)                            | Accepted | Application structure |
 | [0005 — OpenAPI contract first](./0005-openapi-contract-first.md)                                            | Accepted | Application structure |
+| [0006 — Node.js and NestJS backend](./0006-node-nestjs-backend.md)                                           | Accepted | Backend stack         |

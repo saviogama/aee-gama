@@ -1,0 +1,32 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { validateEnvironment } from './config/environment';
+import { environmentFilePaths } from './config/environment-files';
+import { createDatabaseOptions } from './database/database.options';
+import { HealthModule } from './health/health.module';
+import { OpenApiModule } from './openapi/open-api.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      cache: true,
+      envFilePath: environmentFilePaths,
+      isGlobal: true,
+      validate: validateEnvironment,
+    }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        ...createDatabaseOptions({
+          url: config.getOrThrow<string>('DATABASE_URL'),
+          ssl: config.getOrThrow<boolean>('DB_SSL'),
+        }),
+        autoLoadEntities: true,
+      }),
+    }),
+    HealthModule,
+    OpenApiModule,
+  ],
+})
+export class AppModule {}

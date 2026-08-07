@@ -1,6 +1,6 @@
 # API Conventions
 
-Status: Draft
+Status: Accepted
 
 This document defines accepted API rules and records unresolved contract
 decisions.
@@ -40,18 +40,13 @@ decisions.
 - MSW intercepts the HTTP boundary for development, tests, and Storybook.
 - Components, hooks, and services must not branch on mock mode.
 
-## Proposed Decisions Requiring Approval
-
-The draft OpenAPI contract uses the following proposals. They are not accepted
-until explicitly approved.
+## Accepted Representation Decisions
 
 ### OpenAPI Version
 
-Proposed: OpenAPI `3.1.0`.
+Use OpenAPI `3.1.0`.
 
 ### Identifiers
-
-Proposed:
 
 - internal resource identifiers use UUID strings;
 - public-link tokens and receipt identifiers use random opaque strings;
@@ -76,7 +71,7 @@ Rationale:
 
 ### Errors
 
-Proposed error object:
+Error object:
 
 ```json
 {
@@ -94,7 +89,7 @@ Proposed error object:
 }
 ```
 
-Proposed rules:
+Rules:
 
 - use one error shape across endpoints;
 - use stable machine-readable `code` values;
@@ -102,8 +97,6 @@ Proposed rules:
 - do not expose stack traces or internal exception messages.
 
 ### Pagination
-
-Proposed:
 
 - use page-based pagination for administrative lists;
 - request parameters: `page`, `size`, and optional `sort`;
@@ -113,14 +106,14 @@ Proposed:
 
 ### Persisted Statuses
 
-Proposed service-plan statuses:
+Service-plan statuses:
 
 - `ACTIVE`
 - `ENDED`
 - `CANCELED`
 - `ARCHIVED`
 
-Proposed monthly-charge statuses:
+Monthly-charge statuses:
 
 - `OPEN`
 - `PAID`
@@ -130,8 +123,6 @@ Proposed monthly-charge statuses:
 current business date.
 
 ### HTTP Semantics
-
-Proposed:
 
 - `200` for successful reads and updates;
 - `201` for resource creation;

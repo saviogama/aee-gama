@@ -20,10 +20,14 @@ and project-wide engineering constraints.
 
 ## API
 
-- [`api/openapi.yaml`](./api/openapi.yaml): draft API contract.
+- [`api/openapi.yaml`](./api/openapi.yaml): canonical accepted API contract.
 - [`api/conventions.md`](./api/conventions.md): accepted and proposed API conventions.
 
 ## Feature Specifications
 
 See [`specs/index.md`](./specs/index.md) for active and completed feature
 specifications.
+
+Backend specifications and their implementation plans are indexed separately
+under [`specs/backend/`](./specs/backend/index.md) and
+[`plans/backend/`](./plans/backend/index.md).

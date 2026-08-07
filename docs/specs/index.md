@@ -5,8 +5,9 @@ project changes.
 
 | Spec                                                    | Status                                         | Scope                                                            |
 | ------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------- |
-| [0001 — Project Bootstrap](./0001-project-bootstrap.md) | Draft                                          | Initial monorepo, frontend, backend, and development environment |
+| [0001 — Project Bootstrap](./0001-project-bootstrap.md) | Implemented                                    | Initial monorepo, frontend, backend, and development environment |
 | Frontend                                                | [Frontend Specifications](./frontend/index.md) | Draft                                                            |
+| Backend                                                 | [Backend Specifications](./backend/index.md)   | Draft                                                            |
 
-Backend specifications may be added under `backend/` when backend implementation
-is delegated to an agent.
+Backend specs mirror the implemented frontend capability slices while defining
+server-side business rules, persistence, security, and transaction boundaries.
