@@ -11,5 +11,5 @@ application code is implemented.
 | [0004 — Monthly Charge Management](./0004-monthly-charge-management.md) | Implemented | `docs/specs/backend/0004-monthly-charge-management.md` |
 | [0005 — Payment Confirmation](./0005-payment-confirmation.md)           | Draft       | `docs/specs/backend/0005-payment-confirmation.md`      |
 | [0006 — Receipts](./0006-receipts.md)                                   | Draft       | `docs/specs/backend/0006-receipts.md`                  |
-| [0007 — Admin Dashboard](./0007-admin-dashboard.md)                     | Draft       | `docs/specs/backend/0007-admin-dashboard.md`           |
+| [0007 — Admin Dashboard](./0007-admin-dashboard.md)                     | Implemented | `docs/specs/backend/0007-admin-dashboard.md`           |
 | [0008 — Public Child History](./0008-public-child-history.md)           | Draft       | `docs/specs/backend/0008-public-child-history.md`      |

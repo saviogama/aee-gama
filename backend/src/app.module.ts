@@ -7,6 +7,7 @@ import { ChildrenModule } from './children/children.module';
 import { validateEnvironment } from './config/environment';
 import { environmentFilePaths } from './config/environment-files';
 import { createDatabaseOptions } from './database/database.options';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { HealthModule } from './health/health.module';
 import { ProblemExceptionFilter } from './http/problem/problem-exception.filter';
 import { AccessTokenGuard } from './http/security/access-token.guard';
@@ -41,6 +42,7 @@ import { ReceiptsModule } from './receipts/receipts.module';
     MonthlyChargesModule,
     PaymentsModule,
     ReceiptsModule,
+    DashboardModule,
     HealthModule,
     OpenApiModule,
   ],

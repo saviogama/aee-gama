@@ -10,6 +10,7 @@ import {
   MonthlyChargeClock,
   SaoPauloMonthlyChargeClock,
 } from './application/monthly-charge-clock';
+import { DashboardMonthlyChargeQuery } from './application/dashboard-monthly-charge.query';
 import { MonthlyChargeMaterializer } from './application/monthly-charge-materializer';
 import { MonthlyChargePaymentWriter } from './application/monthly-charge-payment-writer';
 import { MonthlyChargeQuery } from './application/monthly-charge-query';
@@ -18,6 +19,7 @@ import { MonthlyChargeEntity } from './infrastructure/monthly-charge.entity';
 import { MonthlyDecisionEntity } from './infrastructure/monthly-decision.entity';
 import { MonthlyPauseEntity } from './infrastructure/monthly-pause.entity';
 import { MonthlyChargesRepository } from './infrastructure/monthly-charges.repository';
+import { TypeormDashboardMonthlyChargeQuery } from './infrastructure/typeorm-dashboard-monthly-charge.query';
 import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-monthly-charge-materializer';
 
 @Module({
@@ -33,6 +35,10 @@ import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-month
   providers: [
     MonthlyChargesRepository,
     MonthlyChargesService,
+    {
+      provide: DashboardMonthlyChargeQuery,
+      useClass: TypeormDashboardMonthlyChargeQuery,
+    },
     {
       provide: MonthlyChargeClock,
       useClass: SaoPauloMonthlyChargeClock,
@@ -53,6 +59,7 @@ import { TypeormMonthlyChargeMaterializer } from './infrastructure/typeorm-month
     MonthlyChargeQuery,
     MonthlyChargePaymentWriter,
     MonthlyChargeClock,
+    DashboardMonthlyChargeQuery,
     FinancialHistoryQuery,
   ],
 })

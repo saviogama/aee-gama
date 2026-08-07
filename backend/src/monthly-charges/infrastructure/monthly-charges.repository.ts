@@ -11,20 +11,10 @@ import {
   MonthlyChargePaymentWriter,
   type PaymentChargeSnapshot,
 } from '../application/monthly-charge-payment-writer';
+import type { ChargeListInput } from '../application/monthly-charge-query';
 import { MonthlyChargeEntity } from './monthly-charge.entity';
 import { MonthlyDecisionEntity } from './monthly-decision.entity';
 import { MonthlyPauseEntity } from './monthly-pause.entity';
-
-export type ChargeListInput = {
-  page: number;
-  size: number;
-  month?: string;
-  childId?: string;
-  status?: 'OPEN' | 'PAID' | 'CANCELED';
-  overdue?: boolean;
-  paidMonth?: string;
-  sort?: 'dueDate,asc' | 'dueDate,desc' | 'paidOn,asc' | 'paidOn,desc';
-};
 
 export type ChargeProjection = {
   id: string;
