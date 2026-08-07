@@ -4,7 +4,24 @@ import { App } from './App';
 import { AppProviders } from './providers/AppProviders';
 
 describe('application composition', () => {
+  it('renders public history without mounting admin session restoration', async () => {
+    window.history.pushState({}, '', '/p/0012-2');
+    render(
+      <AppProviders>
+        <App />
+      </AppProviders>,
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Bruno Lima' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Acesso administrativo' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders the login route after an unavailable refresh session', async () => {
+    window.history.pushState({}, '', '/');
     render(
       <AppProviders>
         <App />

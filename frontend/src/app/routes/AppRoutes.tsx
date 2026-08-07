@@ -12,7 +12,20 @@ import {
 } from '@/domains/children';
 import { ServicePlanDetailPage } from '@/domains/service-plans';
 import { ReceiptPage } from '@/domains/receipts';
+import {
+  PublicChildHistoryPage,
+  PublicReceiptPage,
+} from '@/domains/public-history';
+import { AuthSessionProvider } from '../providers/AuthSessionProvider';
 import { useAuthStore } from '@/domains/auth/store/auth-store';
+
+function AuthenticatedArea() {
+  return (
+    <AuthSessionProvider>
+      <Outlet />
+    </AuthSessionProvider>
+  );
+}
 
 function ProtectedAdminRoute() {
   const status = useAuthStore((state) => state.status);
@@ -42,27 +55,34 @@ function RootRedirect() {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<RootRedirect />} />
-      <Route path="/login" element={<LoginRoute />} />
-      <Route element={<ProtectedAdminRoute />}>
-        <Route path="/admin" element={<AdminShell />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="monthly-charges" element={<MonthlyChargesPage />} />
-          <Route
-            path="monthly-charges/:monthlyChargeId"
-            element={<MonthlyChargeDetailPage />}
-          />
-          <Route path="receipts/:receiptId" element={<ReceiptPage />} />
-          <Route path="children" element={<ChildListPage />} />
-          <Route path="children/new" element={<ChildNewPage />} />
-          <Route path="children/:childId" element={<ChildDetailPage />} />
-          <Route
-            path="service-plans/:servicePlanId"
-            element={<ServicePlanDetailPage />}
-          />
+      <Route path="/p/:publicToken" element={<PublicChildHistoryPage />} />
+      <Route
+        path="/p/:publicToken/receipts/:receiptId"
+        element={<PublicReceiptPage />}
+      />
+      <Route element={<AuthenticatedArea />}>
+        <Route path="/" element={<RootRedirect />} />
+        <Route path="/login" element={<LoginRoute />} />
+        <Route element={<ProtectedAdminRoute />}>
+          <Route path="/admin" element={<AdminShell />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="monthly-charges" element={<MonthlyChargesPage />} />
+            <Route
+              path="monthly-charges/:monthlyChargeId"
+              element={<MonthlyChargeDetailPage />}
+            />
+            <Route path="receipts/:receiptId" element={<ReceiptPage />} />
+            <Route path="children" element={<ChildListPage />} />
+            <Route path="children/new" element={<ChildNewPage />} />
+            <Route path="children/:childId" element={<ChildDetailPage />} />
+            <Route
+              path="service-plans/:servicePlanId"
+              element={<ServicePlanDetailPage />}
+            />
+          </Route>
         </Route>
+        <Route path="*" element={<RootRedirect />} />
       </Route>
-      <Route path="*" element={<RootRedirect />} />
     </Routes>
   );
 }

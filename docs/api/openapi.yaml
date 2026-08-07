@@ -772,6 +772,8 @@ paths:
                 $ref: "#/components/schemas/PublicChildHistory"
         "404":
           $ref: "#/components/responses/PublicNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /public/{publicToken}/receipts/{receiptId}:
     get:
@@ -790,6 +792,8 @@ paths:
                 $ref: "#/components/schemas/Receipt"
         "404":
           $ref: "#/components/responses/PublicNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /public/{publicToken}/receipts/{receiptId}/pdf:
     get:
@@ -809,6 +813,8 @@ paths:
                 format: binary
         "404":
           $ref: "#/components/responses/PublicNotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
 components:
   securitySchemes:
@@ -1544,14 +1550,18 @@ components:
           type: string
         openCharges:
           type: array
+          maxItems: 1
+          description: The current non-overdue open charge, when one exists.
           items:
             $ref: "#/components/schemas/PublicMonthlyCharge"
         overdueCharges:
           type: array
+          description: Open overdue charges ordered by due date ascending.
           items:
             $ref: "#/components/schemas/PublicMonthlyCharge"
         paidCharges:
           type: array
+          description: Paid charges ordered by payment date descending, then reference month descending.
           items:
             $ref: "#/components/schemas/PublicPaidMonthlyCharge"
 

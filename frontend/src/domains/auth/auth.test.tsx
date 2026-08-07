@@ -9,6 +9,7 @@ import { http as api } from '@/shared/services/http';
 import { server } from '@/shared/api/mocks/server';
 import { authStore } from './store/auth-store';
 import { getCurrentAdmin } from './services/auth-api';
+import { installAuthInterceptors } from './services/auth-interceptors';
 
 const session = {
   accessToken: 'test-access-token',
@@ -175,5 +176,26 @@ describe('admin authentication', () => {
       await screen.findByRole('heading', { name: 'Acesso administrativo' }),
     ).toBeInTheDocument();
     expect(authStore.getState().status).toBe('unauthenticated');
+  });
+
+  it('does not attach admin credentials to public API paths', async () => {
+    let authorization: string | null = null;
+    server.use(
+      http.get('*/api/public/interceptor-test', ({ request }) => {
+        authorization = request.headers.get('authorization');
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    authStore.getState().setAuthenticated('test-access-token');
+    const removeInterceptors = installAuthInterceptors({
+      onSession: () => undefined,
+      onRefreshFailure: () => undefined,
+    });
+
+    await expect(api.get('/public/interceptor-test')).resolves.toMatchObject({
+      data: { ok: true },
+    });
+    expect(authorization).toBeNull();
+    removeInterceptors();
   });
 });

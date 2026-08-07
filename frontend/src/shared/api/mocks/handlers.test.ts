@@ -5,10 +5,12 @@ import {
   resetChildrenMockState,
   resetDashboardMockState,
   resetMonthlyChargeMockState,
+  resetPublicHistoryMockState,
   resetServicePlanMockState,
   setRefreshSessionValid,
   setReceiptMockDelay,
   setReceiptPdfFailure,
+  setPublicHistoryFailure,
   unexpectedServerError,
 } from './handlers';
 import { server } from './server';
@@ -484,6 +486,106 @@ describe('receipt network mocks', () => {
     );
     expect(failedPdf.status).toBe(500);
     await expect(failedPdf.json()).resolves.toEqual(unexpectedServerError);
+  });
+});
+
+describe('public history network mocks', () => {
+  afterEach(() => {
+    server.resetHandlers();
+    resetMonthlyChargeMockState();
+    resetChildrenMockState();
+    resetPublicHistoryMockState();
+  });
+
+  it('returns only the token child history in the approved order', async () => {
+    const overdue = await fetch('http://localhost:8080/api/public/0011-1');
+    expect(overdue.status).toBe(200);
+    await expect(overdue.json()).resolves.toMatchObject({
+      childName: 'Ana Souza',
+      guardianName: 'Mariana Souza',
+      openCharges: [],
+      overdueCharges: [
+        { referenceMonth: '2026-08', totalAmount: { amount: '850.00' } },
+      ],
+      paidCharges: [],
+    });
+
+    const current = await fetch('http://localhost:8080/api/public/0012-2');
+    expect(current.status).toBe(200);
+    await expect(current.json()).resolves.toMatchObject({
+      childName: 'Bruno Lima',
+      openCharges: [
+        { referenceMonth: '2026-08', totalAmount: { amount: '700.00' } },
+      ],
+      overdueCharges: [],
+      paidCharges: [],
+    });
+
+    const paid = await fetch('http://localhost:8080/api/public/0013-3');
+    expect(paid.status).toBe(200);
+    const paidBody = await paid.json();
+    expect(paidBody.paidCharges).toHaveLength(1);
+    expect(paidBody.paidCharges[0]).toMatchObject({
+      paidOn: '2026-08-02',
+      receipt: { id: 'receipt-003', receiptNumber: 'REC-003' },
+    });
+    expect(JSON.stringify(paidBody)).not.toContain('11977776666');
+    expect(JSON.stringify(paidBody)).not.toContain('CANCELED');
+  });
+
+  it('uses one generic response for invalid, revoked, replaced, and mismatched access', async () => {
+    const invalid = await fetch(
+      'http://localhost:8080/api/public/missing-token',
+    );
+    const invalidBody = await invalid.json();
+
+    const revokedToken = await fetch('http://localhost:8080/api/public/0013-3');
+    expect(revokedToken.status).toBe(200);
+    await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000013/public-link/revoke',
+      { method: 'POST' },
+    );
+    const revoked = await fetch('http://localhost:8080/api/public/0013-3');
+    expect(revoked.status).toBe(invalid.status);
+    await expect(revoked.json()).resolves.toEqual(invalidBody);
+
+    await fetch(
+      'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000013/public-link/regenerate',
+      { method: 'POST' },
+    );
+    const replaced = await fetch('http://localhost:8080/api/public/0013-3');
+    await expect(replaced.json()).resolves.toEqual(invalidBody);
+
+    const mismatched = await fetch(
+      'http://localhost:8080/api/public/0011-1/receipts/receipt-003',
+    );
+    expect(mismatched.status).toBe(invalid.status);
+    await expect(mismatched.json()).resolves.toEqual(invalidBody);
+  });
+
+  it('keeps owned receipt JSON and PDF stable and reports public failures', async () => {
+    const receipt = await fetch(
+      'http://localhost:8080/api/public/0013-3/receipts/receipt-003',
+    );
+    expect(receipt.status).toBe(200);
+    await expect(receipt.json()).resolves.toMatchObject({
+      receiptNumber: 'REC-003',
+      childName: 'Carla Alves',
+    });
+
+    const firstPdf = await fetch(
+      'http://localhost:8080/api/public/0013-3/receipts/receipt-003/pdf',
+    );
+    const secondPdf = await fetch(
+      'http://localhost:8080/api/public/0013-3/receipts/receipt-003/pdf',
+    );
+    expect(firstPdf.status).toBe(200);
+    expect(await firstPdf.arrayBuffer()).toEqual(await secondPdf.arrayBuffer());
+
+    setPublicHistoryFailure(true);
+    const failed = await fetch('http://localhost:8080/api/public/0013-3');
+    expect(failed.status).toBe(500);
+    await expect(failed.json()).resolves.toEqual(unexpectedServerError);
   });
 });
 

@@ -722,8 +722,11 @@ export interface components {
         PublicChildHistory: {
             childName: string;
             guardianName: string;
+            /** @description The current non-overdue open charge, when one exists. */
             openCharges: components["schemas"]["PublicMonthlyCharge"][];
+            /** @description Open overdue charges ordered by due date ascending. */
             overdueCharges: components["schemas"]["PublicMonthlyCharge"][];
+            /** @description Paid charges ordered by payment date descending, then reference month descending. */
             paidCharges: components["schemas"]["PublicPaidMonthlyCharge"][];
         };
         PublicMonthlyCharge: {
@@ -1693,6 +1696,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["PublicNotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     getPublicReceipt: {
@@ -1717,6 +1721,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["PublicNotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
     downloadPublicReceiptPdf: {
@@ -1741,6 +1746,7 @@ export interface operations {
                 };
             };
             404: components["responses"]["PublicNotFound"];
+            500: components["responses"]["InternalServerError"];
         };
     };
 }

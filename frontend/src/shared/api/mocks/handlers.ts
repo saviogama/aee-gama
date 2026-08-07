@@ -24,6 +24,9 @@ type MonthlyChargeUpdate = components['schemas']['MonthlyChargeUpdate'];
 type PaymentInput = components['schemas']['PaymentInput'];
 type PaymentConfirmation = components['schemas']['PaymentConfirmation'];
 type Receipt = components['schemas']['Receipt'];
+type PublicChildHistory = components['schemas']['PublicChildHistory'];
+type PublicMonthlyCharge = components['schemas']['PublicMonthlyCharge'];
+type PublicPaidMonthlyCharge = components['schemas']['PublicPaidMonthlyCharge'];
 
 const admin: Admin = { username: 'admin' };
 const MOCK_BUSINESS_DATE = '2026-08-03';
@@ -39,6 +42,8 @@ let processingPayments = new Set<string>();
 let receipts = new Map<string, Receipt>();
 let receiptDelayMs = 0;
 let receiptPdfFailure = false;
+let publicHistoryDelayMs = 0;
+let publicHistoryFailure = false;
 
 export const unexpectedServerError: Problem = {
   title: 'Unexpected server error',
@@ -50,6 +55,12 @@ const unauthorized: Problem = {
   title: 'Authentication is required or invalid',
   status: 401,
   code: 'UNAUTHORIZED',
+};
+
+const publicNotFound: Problem = {
+  title: 'Public resource unavailable',
+  status: 404,
+  code: 'PUBLIC_NOT_FOUND',
 };
 
 function createSession(): AuthSession {
@@ -598,6 +609,69 @@ function seedReceipts() {
   }
 }
 
+function childForPublicToken(publicToken: string) {
+  return children.find((child) => {
+    const shortUrl = child.publicLink.shortUrl;
+    return (
+      child.publicLink.active &&
+      Boolean(shortUrl) &&
+      shortUrl?.endsWith(`/p/${publicToken}`)
+    );
+  });
+}
+
+function publicCharge(charge: Charge): PublicMonthlyCharge {
+  return {
+    referenceMonth: charge.referenceMonth,
+    serviceDescription: charge.serviceDescription,
+    totalAmount: charge.totalAmount,
+    dueDate: charge.dueDate,
+  };
+}
+
+function publicHistoryForChild(child: Child): PublicChildHistory {
+  refreshOverdue();
+  const childCharges = charges.filter((charge) => charge.childId === child.id);
+  const openCharges = childCharges
+    .filter((charge) => charge.status === 'OPEN' && !charge.overdue)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 1)
+    .map(publicCharge);
+  const overdueCharges = childCharges
+    .filter((charge) => charge.status === 'OPEN' && charge.overdue)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .map(publicCharge);
+  const paidCharges: PublicPaidMonthlyCharge[] = childCharges
+    .filter(
+      (charge) => charge.status === 'PAID' && charge.receipt && charge.paidOn,
+    )
+    .sort((a, b) => {
+      const paidOrder = (b.paidOn ?? '').localeCompare(a.paidOn ?? '');
+      return paidOrder || b.referenceMonth.localeCompare(a.referenceMonth);
+    })
+    .map((charge) => ({
+      ...publicCharge(charge),
+      paidOn: charge.paidOn as string,
+      receipt: charge.receipt as NonNullable<Charge['receipt']>,
+    }));
+  return {
+    childName: child.name,
+    guardianName: child.guardian.name,
+    openCharges,
+    overdueCharges,
+    paidCharges,
+  };
+}
+
+function publicReceiptForChild(publicToken: string, receiptId: string) {
+  const child = childForPublicToken(publicToken);
+  if (!child) return null;
+  const charge = charges.find(
+    (item) => item.childId === child.id && item.receipt?.id === receiptId,
+  );
+  return charge ? (receipts.get(receiptId) ?? null) : null;
+}
+
 export function resetAuthMockState() {
   refreshSessionValid = false;
   accessTokenVersion = 0;
@@ -614,6 +688,8 @@ export function resetMonthlyChargeMockState() {
   processingPayments = new Set();
   receiptDelayMs = 0;
   receiptPdfFailure = false;
+  publicHistoryDelayMs = 0;
+  publicHistoryFailure = false;
   seedCharges();
   seedReceipts();
 }
@@ -625,6 +701,16 @@ export function setReceiptMockDelay(milliseconds: number) {
 }
 export function setReceiptPdfFailure(value: boolean) {
   receiptPdfFailure = value;
+}
+export function resetPublicHistoryMockState() {
+  publicHistoryDelayMs = 0;
+  publicHistoryFailure = false;
+}
+export function setPublicHistoryMockDelay(milliseconds: number) {
+  publicHistoryDelayMs = Math.max(0, milliseconds);
+}
+export function setPublicHistoryFailure(value: boolean) {
+  publicHistoryFailure = value;
 }
 
 export function resetChildrenMockState() {
@@ -1214,6 +1300,49 @@ export const handlers = [
       };
       processingPayments.delete(chargeId);
       return HttpResponse.json(result, { status: 201 });
+    },
+  ),
+  http.get('*/api/public/:publicToken', async ({ params }) => {
+    if (publicHistoryDelayMs) await delay(publicHistoryDelayMs);
+    if (publicHistoryFailure) return problemResponse(unexpectedServerError);
+    const child = childForPublicToken(String(params.publicToken));
+    return child
+      ? HttpResponse.json(publicHistoryForChild(child))
+      : problemResponse(publicNotFound);
+  }),
+  http.get(
+    '*/api/public/:publicToken/receipts/:receiptId',
+    async ({ params }) => {
+      if (receiptDelayMs) await delay(receiptDelayMs);
+      const receipt = publicReceiptForChild(
+        String(params.publicToken),
+        String(params.receiptId),
+      );
+      return receipt
+        ? HttpResponse.json(receipt)
+        : problemResponse(publicNotFound);
+    },
+  ),
+  http.get(
+    '*/api/public/:publicToken/receipts/:receiptId/pdf',
+    async ({ params }) => {
+      if (receiptDelayMs) await delay(receiptDelayMs);
+      const receipt = publicReceiptForChild(
+        String(params.publicToken),
+        String(params.receiptId),
+      );
+      if (!receipt) return problemResponse(publicNotFound);
+      if (receiptPdfFailure) return problemResponse(unexpectedServerError);
+      return new HttpResponse(
+        `%PDF-1.4\n% Mock public PDF for ${receipt.receiptNumber}\n`,
+        {
+          status: 200,
+          headers: {
+            'content-type': 'application/pdf',
+            'content-disposition': `attachment; filename="${receipt.receiptNumber}.pdf"`,
+          },
+        },
+      );
     },
   ),
   http.get('*/api/receipts/:receiptId', async ({ params }) => {

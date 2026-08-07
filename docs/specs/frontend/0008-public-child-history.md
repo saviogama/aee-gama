@@ -20,6 +20,7 @@ child's current and historical financial information through a valid short link.
 ## Route
 
 - `/p/:publicToken`
+- `/p/:publicToken/receipts/:receiptId`
 
 ## API Operations
 
@@ -49,6 +50,11 @@ Show:
 - amount and due date for open or overdue charges;
 - payment date for paid charges;
 - online and PDF receipt access for paid charges.
+
+The public history contains at most one non-overdue current open charge. The
+API returns the current open charge first, overdue charges ordered by due date
+ascending, and paid charges ordered by payment date descending, with reference
+month descending as the tie-breaker.
 
 Do not show:
 

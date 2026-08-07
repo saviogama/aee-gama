@@ -13,7 +13,12 @@ type AuthInterceptorOptions = {
   onRefreshFailure: () => void;
 };
 
-const excludedPaths = ['/auth/login', '/auth/refresh', '/auth/logout'];
+const excludedPaths = [
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+  '/public/',
+];
 
 function isExcludedPath(url: string | undefined): boolean {
   return excludedPaths.some((path) => url?.includes(path));
