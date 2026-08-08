@@ -151,6 +151,12 @@ describe('service-plan management', () => {
       screen.getByRole('button', { name: 'Confirmar cancelamento' }),
     );
     expect(await screen.findByText('Cancelado')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Cancelar plano' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Criar plano' }),
+    ).toBeInTheDocument();
     const after = await fetch(
       'http://localhost:8080/api/monthly-charges?month=2026-08',
     );

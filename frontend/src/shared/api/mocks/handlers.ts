@@ -1,5 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/generated/schema';
+import { businessToday } from '@/shared/utils/month';
 import type {
   Admin,
   AuthSession,
@@ -398,7 +399,7 @@ function invalidPaymentResponse(body: Partial<PaymentInput>) {
   const validDate =
     typeof body.paidOn === 'string' &&
     /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(body.paidOn) &&
-    body.paidOn <= MOCK_BUSINESS_DATE;
+    body.paidOn <= businessToday();
   const fieldErrors = [
     !validDate && {
       field: 'paidOn',

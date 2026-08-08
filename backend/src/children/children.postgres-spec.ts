@@ -10,6 +10,7 @@ import { AdministratorEntity } from '../auth/infrastructure/administrator.entity
 import { AuthTokenService } from '../auth/infrastructure/auth-token.service';
 import { RefreshSessionEntity } from '../auth/infrastructure/refresh-session.entity';
 import { loadEnvironmentFiles } from '../config/environment-files';
+import { resolveDatabaseUrl } from '../config/environment';
 import { CreateAuth1786075200000 } from '../database/migrations/1786075200000-create-auth';
 import { CreateChildren1786161600000 } from '../database/migrations/1786161600000-create-children';
 import { AddPublicLinkTokenHash1786161601000 } from '../database/migrations/1786161601000-add-public-link-token-hash';
@@ -358,10 +359,9 @@ function childInput(name: string, birthDate: string, guardian: string) {
 }
 
 async function prepareTestDatabase(): Promise<string> {
-  const loaded = loadEnvironmentFiles({});
-  const sourceUrl = process.env.TEST_DATABASE_URL ?? loaded.DATABASE_URL;
-  if (!sourceUrl)
-    throw new Error('DATABASE_URL is required for PostgreSQL tests.');
+  const sourceUrl =
+    process.env.TEST_DATABASE_URL ??
+    resolveDatabaseUrl(loadEnvironmentFiles({}));
   const target = new URL(sourceUrl);
   if (!process.env.TEST_DATABASE_URL) {
     target.pathname = `/${target.pathname.slice(1)}_children_test`;

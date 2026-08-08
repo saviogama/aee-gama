@@ -14,6 +14,7 @@ import { GuardianEntity } from '../children/infrastructure/guardian.entity';
 import { PublicLinkEntity } from '../children/infrastructure/public-link.entity';
 import { hashPublicToken } from '../children/application/public-token-hash';
 import { loadEnvironmentFiles } from '../config/environment-files';
+import { resolveDatabaseUrl } from '../config/environment';
 import { CreateAuth1786075200000 } from '../database/migrations/1786075200000-create-auth';
 import { CreateChildren1786161600000 } from '../database/migrations/1786161600000-create-children';
 import { AddPublicLinkTokenHash1786161601000 } from '../database/migrations/1786161601000-add-public-link-token-hash';
@@ -278,6 +279,7 @@ describe('public child history with PostgreSQL', () => {
       guardianName: 'Guardian A',
       serviceDescription: 'AEE Snapshot',
       amount: { amount: '850.00', currency: 'BRL' },
+      paidOn: '2026-08-12',
     });
     await database.query('UPDATE "children" SET "name" = $1 WHERE "id" = $2', [
       'MUTATED-CHILD-SECRET',
@@ -583,10 +585,9 @@ const allMigrations = [
 ];
 
 async function prepareTestDatabase(): Promise<string> {
-  const loaded = loadEnvironmentFiles({});
-  const sourceUrl = process.env.TEST_DATABASE_URL ?? loaded.DATABASE_URL;
-  if (!sourceUrl)
-    throw new Error('DATABASE_URL is required for PostgreSQL tests.');
+  const sourceUrl =
+    process.env.TEST_DATABASE_URL ??
+    resolveDatabaseUrl(loadEnvironmentFiles({}));
   const target = new URL(sourceUrl);
   if (!process.env.TEST_DATABASE_URL) {
     target.pathname = `/${target.pathname.slice(1)}_public_history_0008_test`;

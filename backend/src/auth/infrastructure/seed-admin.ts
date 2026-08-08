@@ -1,23 +1,25 @@
 import { Logger } from '@nestjs/common';
 import dataSource from '../../database/data-source';
+import { resolveAdminSeedPassword } from './admin-seed-password';
 import { seedAdministrator } from './seed-administrator';
 
+const logger = new Logger('AdminSeed');
+
 async function run(): Promise<void> {
-  const password = process.env.ADMIN_SEED_PASSWORD ?? '';
   try {
+    const password = await resolveAdminSeedPassword();
     await dataSource.initialize();
     const result = await seedAdministrator(dataSource, password);
-    Logger.log(
+    logger.log(
       result === 'created'
         ? 'Administrator provisioned.'
         : 'Administrator already exists; no changes made.',
-      'AdminSeed',
     );
   } catch (error) {
-    Logger.error(
-      'Administrator provisioning failed.',
-      error instanceof Error ? error.name : 'UnknownError',
-      'AdminSeed',
+    logger.error(
+      `Administrator provisioning failed: ${
+        error instanceof Error ? error.message : 'Unknown error.'
+      }`,
     );
     process.exitCode = 1;
   } finally {

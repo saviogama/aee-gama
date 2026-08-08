@@ -103,6 +103,7 @@ export function useCancelServicePlan(id: string) {
     mutationFn: () => cancelServicePlan(id),
     onSuccess: (plan) => {
       client.setQueryData(servicePlanKeys.detail(id), plan);
+      client.setQueryData(servicePlanKeys.current(plan.childId), null);
       invalidatePlanQueries(client, plan);
     },
   });

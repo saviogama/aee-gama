@@ -10,7 +10,7 @@ describe('frontend environment', () => {
 
   it('defaults MSW to disabled', () => {
     expect(
-      parseEnv({ VITE_API_URL: 'http://localhost:8080/api' }).VITE_ENABLE_MSW,
+      parseEnv({ VITE_API_URL: 'http://127.0.0.1:8080/api' }).VITE_ENABLE_MSW,
     ).toBe(false);
   });
 });

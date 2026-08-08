@@ -37,7 +37,10 @@ decisions.
 - API transport types are generated from OpenAPI.
 - Axios is the shared HTTP client.
 - TanStack Query manages server state.
-- MSW intercepts the HTTP boundary for development, tests, and Storybook.
+- Normal local development and production use the real backend API.
+- MSW intercepts the HTTP boundary only for explicit development mock mode,
+  tests, and Storybook.
+- Production builds must not load or activate the browser mock handlers.
 - Components, hooks, and services must not branch on mock mode.
 
 ## Accepted Representation Decisions

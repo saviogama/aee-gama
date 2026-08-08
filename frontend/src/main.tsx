@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { env } from './env';
 import { App } from './app/App';
 import { AppProviders } from './app/providers/AppProviders';
-import { worker } from './shared/api/mocks/browser';
 import './styles/index.css';
 
 async function bootstrap() {
-  if (env.VITE_ENABLE_MSW) {
+  if (import.meta.env.DEV && env.VITE_ENABLE_MSW) {
+    const { worker } = await import('./shared/api/mocks/browser');
     await worker.start({ onUnhandledRequest: 'bypass' });
   }
 

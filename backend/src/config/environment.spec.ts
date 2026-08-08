@@ -15,9 +15,36 @@ describe('backend environment', () => {
     });
   });
 
+  it('derives the local database URL from the Compose configuration', () => {
+    expect(
+      validateEnvironment({
+        POSTGRES_DB: 'aee_gama',
+        POSTGRES_USER: 'local user',
+        POSTGRES_PASSWORD: 'p@ssword',
+        POSTGRES_HOST: '127.0.0.1',
+        POSTGRES_PORT: '15432',
+        JWT_ACCESS_SECRET: 'a'.repeat(32),
+        PROFESSIONAL_NAME: 'Professional Name',
+      }).DATABASE_URL,
+    ).toBe('postgresql://local%20user:p%40ssword@127.0.0.1:15432/aee_gama');
+  });
+
+  it('prioritizes an explicit database URL over local Compose values', () => {
+    expect(
+      validateEnvironment({
+        DATABASE_URL: 'postgresql://remote:password@database:5432/production',
+        POSTGRES_DB: 'aee_gama',
+        POSTGRES_USER: 'local',
+        POSTGRES_PASSWORD: 'local',
+        JWT_ACCESS_SECRET: 'a'.repeat(32),
+        PROFESSIONAL_NAME: 'Professional Name',
+      }).DATABASE_URL,
+    ).toBe('postgresql://remote:password@database:5432/production');
+  });
+
   it('rejects missing or non-PostgreSQL database URLs', () => {
     expect(() => validateEnvironment({})).toThrow(
-      'DATABASE_URL must be a valid PostgreSQL URL.',
+      'DATABASE_URL or POSTGRES_DB, POSTGRES_USER, and POSTGRES_PASSWORD must be provided.',
     );
     expect(() =>
       validateEnvironment({
@@ -25,6 +52,17 @@ describe('backend environment', () => {
         JWT_ACCESS_SECRET: 'a'.repeat(32),
       }),
     ).toThrow('DATABASE_URL must use the postgres or postgresql protocol.');
+  });
+
+  it('validates the local PostgreSQL port', () => {
+    expect(() =>
+      validateEnvironment({
+        POSTGRES_DB: 'aee_gama',
+        POSTGRES_USER: 'local',
+        POSTGRES_PASSWORD: 'local',
+        POSTGRES_PORT: '70000',
+      }),
+    ).toThrow('POSTGRES_PORT must be an integer between 1 and 65535.');
   });
 
   it('validates authentication configuration', () => {

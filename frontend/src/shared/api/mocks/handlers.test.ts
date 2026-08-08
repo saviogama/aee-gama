@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it } from 'vitest';
+import { businessToday } from '@/shared/utils/month';
 import {
   resetAuthMockState,
   resetChildrenMockState,
@@ -14,6 +15,16 @@ import {
   unexpectedServerError,
 } from './handlers';
 import { server } from './server';
+
+function tomorrow(): string {
+  const [year, month, day] = businessToday().split('-').map(Number);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  if (day < daysInMonth) {
+    return `${year}-${String(month).padStart(2, '0')}-${String(day + 1).padStart(2, '0')}`;
+  }
+  if (month < 12) return `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  return `${year + 1}-01-01`;
+}
 
 describe('health network mock', () => {
   it('implements the getHealth contract at the network boundary', async () => {
@@ -184,7 +195,7 @@ describe('dashboard and monthly-charge network mocks', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          paidOn: '2026-08-04',
+          paidOn: tomorrow(),
           irreversibleConfirmation: true,
         }),
       },

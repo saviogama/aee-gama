@@ -1,7 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { loadEnvironmentFiles } from './environment-files';
+import { join, resolve } from 'node:path';
+import {
+  environmentFilePaths,
+  loadEnvironmentFiles,
+} from './environment-files';
 
 describe('environment file loading', () => {
   let directory: string;
@@ -14,7 +17,13 @@ describe('environment file loading', () => {
     rmSync(directory, { force: true, recursive: true });
   });
 
-  it('falls back to the repository-root environment file', () => {
+  it('uses the repository root as its only file-backed source', () => {
+    expect(environmentFilePaths).toEqual([
+      resolve(__dirname, '..', '..', '..', '.env'),
+    ]);
+  });
+
+  it('loads the repository-root environment file', () => {
     const rootEnvironment = join(directory, 'root.env');
     writeFileSync(
       rootEnvironment,
@@ -22,25 +31,20 @@ describe('environment file loading', () => {
     );
     const target: Record<string, string> = {};
 
-    loadEnvironmentFiles(target, [
-      join(directory, 'missing.env'),
-      rootEnvironment,
-    ]);
+    loadEnvironmentFiles(target, [rootEnvironment]);
 
     expect(target.DATABASE_URL).toBe(
       'postgresql://root:password@localhost:5432/aee_gama',
     );
   });
 
-  it('preserves exported variables and prioritizes the backend file', () => {
-    const backendEnvironment = join(directory, 'backend.env');
+  it('preserves exported variables over the root file', () => {
     const rootEnvironment = join(directory, 'root.env');
-    writeFileSync(backendEnvironment, 'DB_SSL=true\nPORT=8081\n');
     writeFileSync(rootEnvironment, 'DB_SSL=false\nPORT=8082\n');
     const target = { PORT: '9090' };
 
-    loadEnvironmentFiles(target, [backendEnvironment, rootEnvironment]);
+    loadEnvironmentFiles(target, [rootEnvironment]);
 
-    expect(target).toMatchObject({ DB_SSL: 'true', PORT: '9090' });
+    expect(target).toMatchObject({ DB_SSL: 'false', PORT: '9090' });
   });
 });

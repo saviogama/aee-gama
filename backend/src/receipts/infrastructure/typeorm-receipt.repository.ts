@@ -85,7 +85,7 @@ export class TypeOrmReceiptRepository extends ReceiptRepository {
       .addSelect('receipt.effectiveSessions', 'effectiveSessions')
       .addSelect('receipt.serviceDescription', 'serviceDescription')
       .addSelect('receipt.amount', 'amount')
-      .addSelect('receipt.paidOn', 'paidOn')
+      .addSelect('CAST(receipt.paidOn AS text)', 'paidOn')
       .addSelect('receipt.professionalName', 'professionalName')
       .addSelect('receipt.professionalRegistration', 'professionalRegistration')
       .addSelect('receipt.signatureImageUrl', 'signatureImageUrl')

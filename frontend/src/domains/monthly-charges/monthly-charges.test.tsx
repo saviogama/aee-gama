@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { App } from '@/app/App';
 import { AppProviders } from '@/app/providers/AppProviders';
+import { businessToday } from '@/shared/utils/month';
 import {
   setPaymentMockDelay,
   setRefreshSessionValid,
@@ -18,6 +19,16 @@ function renderApplication(path: string) {
       <App />
     </AppProviders>,
   );
+}
+
+function tomorrow(): string {
+  const [year, month, day] = businessToday().split('-').map(Number);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  if (day < daysInMonth) {
+    return `${year}-${String(month).padStart(2, '0')}-${String(day + 1).padStart(2, '0')}`;
+  }
+  if (month < 12) return `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  return `${year + 1}-01-01`;
 }
 
 afterEach(() => cleanup());
@@ -70,7 +81,7 @@ describe('monthly-charge destination workflows', () => {
     await screen.findByRole('heading', { name: 'Bruno Lima' });
     const date = screen.getByLabelText('Data efetiva do pagamento');
     await userEvent.clear(date);
-    await userEvent.type(date, '2026-08-04');
+    await userEvent.type(date, tomorrow());
     await userEvent.click(
       screen.getByRole('button', { name: 'Confirmar recebimento integral' }),
     );

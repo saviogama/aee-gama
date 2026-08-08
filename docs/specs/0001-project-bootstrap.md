@@ -101,7 +101,6 @@ backend/
 │   ├── openapi/
 │   ├── app.module.ts
 │   └── main.ts
-├── .env.example
 ├── eslint.config.mjs
 ├── nest-cli.json
 ├── package.json
@@ -120,19 +119,30 @@ Validate configuration at startup. Support at least:
 
 ```text
 DATABASE_URL
+POSTGRES_DB
+POSTGRES_USER
+POSTGRES_PASSWORD
+POSTGRES_HOST
+POSTGRES_PORT
 DB_SSL
 PORT
 CORS_ORIGIN
 ```
 
-- `DATABASE_URL` must use `postgres://` or `postgresql://`.
+- An explicit `DATABASE_URL` must use `postgres://` or `postgresql://` and
+  takes precedence for CI and deployments.
+- When `DATABASE_URL` is absent locally, derive it from the root
+  `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, and
+  `POSTGRES_PORT` values shared with Docker Compose.
+- `POSTGRES_HOST` defaults to `127.0.0.1`; `POSTGRES_PORT` defaults to `5432`
+  and must be a valid TCP port.
 - `DB_SSL` must be boolean-like and defaults to `false` locally.
 - `PORT` defaults to `8080` and must be a valid TCP port.
 - `CORS_ORIGIN` is a single validated origin and credentials are allowed for
   the future refresh-cookie flow.
-- Exported process variables take precedence over `backend/.env`, which takes
-  precedence over the root `.env`; runtime and migration commands use the same
-  loading order.
+- Exported process variables take precedence over the root `.env`; runtime,
+  migration, seed, and materializer commands use the same loading order. The
+  backend does not load a second file from `backend/`.
 - Secrets and production credentials must not be committed.
 
 ### Persistence

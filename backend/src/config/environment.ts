@@ -12,6 +12,39 @@ export type Environment = {
   PROFESSIONAL_SIGNATURE_IMAGE_URL: string | null;
 };
 
+export function resolveDatabaseUrl(input: Record<string, unknown>): string {
+  const explicitUrl = String(input.DATABASE_URL ?? '').trim();
+  if (explicitUrl) {
+    return explicitUrl;
+  }
+
+  const database = String(input.POSTGRES_DB ?? '').trim();
+  const username = String(input.POSTGRES_USER ?? '').trim();
+  const password = String(input.POSTGRES_PASSWORD ?? '');
+  const hostname = String(input.POSTGRES_HOST ?? '127.0.0.1').trim();
+  const port = Number(input.POSTGRES_PORT ?? 5432);
+
+  if (!database || !username || !password) {
+    throw new Error(
+      'DATABASE_URL or POSTGRES_DB, POSTGRES_USER, and POSTGRES_PASSWORD must be provided.',
+    );
+  }
+  if (!hostname) {
+    throw new Error('POSTGRES_HOST must not be empty.');
+  }
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error('POSTGRES_PORT must be an integer between 1 and 65535.');
+  }
+
+  const url = new URL('postgresql://127.0.0.1');
+  url.username = username;
+  url.password = password;
+  url.hostname = hostname;
+  url.port = String(port);
+  url.pathname = database;
+  return url.toString();
+}
+
 export function validateEnvironment(
   input: Record<string, unknown>,
 ): Record<string, unknown> & Environment {
@@ -20,7 +53,7 @@ export function validateEnvironment(
     throw new Error('PORT must be an integer between 1 and 65535.');
   }
 
-  const databaseUrl = String(input.DATABASE_URL ?? '');
+  const databaseUrl = resolveDatabaseUrl(input);
   let parsedDatabaseUrl: URL;
   try {
     parsedDatabaseUrl = new URL(databaseUrl);

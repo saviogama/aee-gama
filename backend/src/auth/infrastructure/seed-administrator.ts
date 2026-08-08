@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { validateAdminSeedPassword } from './admin-seed-password';
 import { AdministratorEntity } from './administrator.entity';
 import { PasswordHasher } from './password-hasher';
 
@@ -8,9 +9,7 @@ export async function seedAdministrator(
   dataSource: DataSource,
   password: string,
 ): Promise<SeedAdministratorResult> {
-  if (password.length < 12) {
-    throw new Error('ADMIN_SEED_PASSWORD must contain at least 12 characters.');
-  }
+  validateAdminSeedPassword(password);
 
   const administrators = dataSource.getRepository(AdministratorEntity);
   if (await administrators.existsBy({ username: 'admin' })) return 'existing';

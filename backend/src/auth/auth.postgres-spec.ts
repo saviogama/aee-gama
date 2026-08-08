@@ -15,6 +15,7 @@ import { ContractSecurityService } from '../http/security/contract-security.serv
 import { OpenApiModule } from '../openapi/open-api.module';
 import { setupOpenApi } from '../openapi/setup-open-api';
 import { loadEnvironmentFiles } from '../config/environment-files';
+import { resolveDatabaseUrl } from '../config/environment';
 import { CreateAuth1786075200000 } from '../database/migrations/1786075200000-create-auth';
 import { AuthModule } from './auth.module';
 import { AdministratorEntity } from './infrastructure/administrator.entity';
@@ -329,10 +330,9 @@ function runSeedCommand(databaseUrl: string, password: string): string {
 }
 
 async function prepareTestDatabase(): Promise<string> {
-  const loaded = loadEnvironmentFiles({});
-  const sourceUrl = process.env.TEST_DATABASE_URL ?? loaded.DATABASE_URL;
-  if (!sourceUrl)
-    throw new Error('DATABASE_URL is required for PostgreSQL tests.');
+  const sourceUrl =
+    process.env.TEST_DATABASE_URL ??
+    resolveDatabaseUrl(loadEnvironmentFiles({}));
   const target = new URL(sourceUrl);
   if (!process.env.TEST_DATABASE_URL) {
     const sourceDatabase = target.pathname.slice(1);

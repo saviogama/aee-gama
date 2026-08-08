@@ -2,7 +2,6 @@ import { resolve } from 'node:path';
 import { config as loadDotenv } from 'dotenv';
 
 export const environmentFilePaths = [
-  resolve(__dirname, '..', '..', '.env'),
   resolve(__dirname, '..', '..', '..', '.env'),
 ];
 
