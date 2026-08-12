@@ -19,6 +19,12 @@ describe('DashboardService', () => {
     const servicePlans = {
       metrics: jest.fn().mockResolvedValue({
         activeServicePlans: 3,
+        activeServicePlansTrend: Array.from({ length: 12 }, (_, index) => ({
+          month: new Date(Date.UTC(2025, index + 8, 1))
+            .toISOString()
+            .slice(0, 7),
+          count: index,
+        })),
         pendingEligiblePlanIds: ['plan-1', 'plan-2'],
       }),
     } as unknown as DashboardServicePlanQuery;
@@ -55,6 +61,12 @@ describe('DashboardService', () => {
     expect(result).toEqual({
       month: '2026-08',
       activeServicePlans: 3,
+      activeServicePlansTrend: Array.from({ length: 12 }, (_, index) => ({
+        month: new Date(Date.UTC(2025, index + 8, 1))
+          .toISOString()
+          .slice(0, 7),
+        count: index,
+      })),
       expectedRevenue: { amount: '100.10', currency: 'BRL' },
       receivedRevenue: { amount: '50.05', currency: 'BRL' },
       openCharges: 2,

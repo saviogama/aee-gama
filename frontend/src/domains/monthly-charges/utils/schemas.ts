@@ -5,7 +5,7 @@ const positiveAmount = z
   .string()
   .regex(
     /^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/,
-    'Informe um valor maior que zero com duas casas decimais.',
+    'Informe um valor maior que zero.',
   );
 
 export const confirmationSchema = z.object({

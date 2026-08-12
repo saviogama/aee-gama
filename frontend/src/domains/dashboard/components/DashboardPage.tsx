@@ -1,6 +1,11 @@
 import { Link } from 'react-router';
 import { useDashboardData, useDashboardMonth } from '../hooks/use-dashboard';
 import { formatDate, formatMoney, formatMonth } from '../utils/month';
+import {
+  trendDelta,
+  trendDirection,
+  trendPolyline,
+} from '../utils/trend';
 import type {
   MonthlyChargeSummary,
   PendingMonthlyConfirmation,
@@ -40,14 +45,21 @@ function EmptyState({ children }: { children: string }) {
 function ChargeLink({
   charge,
   month,
+  tone,
 }: {
   charge: MonthlyChargeSummary;
   month: string;
+  tone: 'upcoming' | 'overdue' | 'paid';
 }) {
+  const toneClasses = {
+    upcoming: 'border-slate-200 bg-transparent hover:border-slate-900',
+    overdue: 'border-red-200 bg-red-50 hover:border-red-500',
+    paid: 'border-emerald-200 bg-emerald-50 hover:border-emerald-500',
+  }[tone];
   return (
     <Link
       to={`/admin/monthly-charges/${charge.id}?month=${month}`}
-      className="block rounded-2xl border border-slate-200 p-4 transition hover:border-slate-900"
+      className={`block rounded-2xl border p-4 transition ${toneClasses}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{charge.childName}</span>
@@ -96,6 +108,103 @@ function Metric({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+function ActivePlansTrend({
+  points,
+}: {
+  points: Array<{ month: string; count: number }>;
+}) {
+  const direction = trendDirection(points);
+  const delta = trendDelta(points);
+  const directionStyle = {
+    up: { stroke: '#059669', text: 'text-emerald-700' },
+    down: { stroke: '#dc2626', text: 'text-red-700' },
+    stable: { stroke: '#64748b', text: 'text-slate-600' },
+  }[direction];
+  const directionLabel =
+    direction === 'up'
+      ? `Alta de ${delta}`
+      : direction === 'down'
+        ? `Queda de ${Math.abs(delta)}`
+        : 'Sem variação';
+  const firstMonth = points.at(0)?.month;
+  const lastMonth = points.at(-1)?.month;
+
+  return (
+    <div className="flex min-h-64 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium text-slate-500">
+            Planos ativos nos últimos 12 meses
+          </p>
+          <p className={`mt-2 text-sm font-semibold ${directionStyle.text}`}>
+            {directionLabel} em relação ao mês anterior
+          </p>
+        </div>
+        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+          12 meses
+        </span>
+      </div>
+      <svg
+        role="img"
+        aria-label={`Histórico de planos ativos: ${points.map((point) => `${point.month}, ${point.count}`).join('; ')}`}
+        className="mt-5 h-36 w-full overflow-visible"
+        viewBox="0 0 640 180"
+        preserveAspectRatio="none"
+      >
+        <line
+          x1="12"
+          y1="168"
+          x2="628"
+          y2="168"
+          stroke="#e2e8f0"
+          strokeWidth="2"
+        />
+        <polyline
+          points={trendPolyline(points)}
+          fill="none"
+          stroke={directionStyle.stroke}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="5"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div className="mt-2 flex justify-between gap-4 text-xs capitalize text-slate-500">
+        <span>{firstMonth ? formatMonth(firstMonth) : ''}</span>
+        <span className="text-right">
+          {lastMonth ? formatMonth(lastMonth) : ''}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({
+  id,
+  children,
+  count,
+}: {
+  id: string;
+  children: string;
+  count?: number;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <h2 id={id} className="text-xl font-semibold">
+        {children}
+      </h2>
+      {count !== undefined && (
+        <span
+          className="inline-flex min-w-7 items-center justify-center rounded-full bg-slate-200 px-2 py-1 text-xs font-semibold text-slate-700"
+          aria-label={`${count} ${children.toLowerCase()}`}
+        >
+          {count}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function DashboardPage() {
   const { month, previous, next } = useDashboardMonth();
   const data = useDashboardData(month);
@@ -105,9 +214,6 @@ export function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
-            Visão operacional
-          </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Dashboard mensal
           </h1>
@@ -156,26 +262,41 @@ export function DashboardPage() {
         {data.summary.isLoading ? (
           <SectionSkeleton />
         ) : summary ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="Planos ativos" value={summary.activeServicePlans} />
-            <Metric
-              label="Receita esperada"
-              value={formatMoney(summary.expectedRevenue)}
-            />
-            <Metric
-              label="Receita recebida no mês"
-              value={formatMoney(summary.receivedRevenue)}
-            />
-            <Metric label="Cobranças em aberto" value={summary.openCharges} />
-            <Metric label="Cobranças vencidas" value={summary.overdueCharges} />
-            <Metric
-              label="Pagas no mês de referência"
-              value={summary.paidChargesForMonth}
-            />
-            <Metric
-              label="Confirmações pendentes"
-              value={summary.pendingMonthlyConfirmations}
-            />
+          <div className="space-y-4">
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+              <div className="flex min-h-64 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div>
+                  <p className="text-sm font-medium text-slate-500">
+                    Planos ativos
+                  </p>
+                  <p className="mt-4 text-5xl font-semibold tracking-tight">
+                    {summary.activeServicePlans}
+                  </p>
+                </div>
+                <p className="mt-6 text-sm text-slate-500">
+                  No mês de referência selecionado
+                </p>
+              </div>
+              <ActivePlansTrend points={summary.activeServicePlansTrend} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Metric
+                label="Receita esperada"
+                value={formatMoney(summary.expectedRevenue)}
+              />
+              <Metric
+                label="Receita recebida no mês"
+                value={formatMoney(summary.receivedRevenue)}
+              />
+              <Metric
+                label="Cobranças em aberto"
+                value={summary.openCharges}
+              />
+              <Metric
+                label="Pagas no mês de referência"
+                value={summary.paidChargesForMonth}
+              />
+            </div>
           </div>
         ) : (
           <ErrorState onRetry={() => void data.summary.refetch()} />
@@ -183,10 +304,93 @@ export function DashboardPage() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <section aria-labelledby="upcoming-heading" className="space-y-3">
+          <SectionHeading id="upcoming-heading">
+            Próximos vencimentos
+          </SectionHeading>
+          {data.upcoming.isLoading ? (
+            <SectionSkeleton />
+          ) : data.upcoming.isError ? (
+            <ErrorState onRetry={() => void data.upcoming.refetch()} />
+          ) : data.upcoming.data?.items.length ? (
+            <div className="space-y-3">
+              {data.upcoming.data.items.map((charge) => (
+                <ChargeLink
+                  key={charge.id}
+                  charge={charge}
+                  month={month}
+                  tone="upcoming"
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState>
+              Nenhuma cobrança em aberto próxima do vencimento.
+            </EmptyState>
+          )}
+        </section>
+        <section aria-labelledby="overdue-heading" className="space-y-3">
+          <SectionHeading
+            id="overdue-heading"
+            count={
+              summary?.overdueCharges ?? data.overdue.data?.totalItems ?? 0
+            }
+          >
+            Cobranças vencidas
+          </SectionHeading>
+          {data.overdue.isLoading ? (
+            <SectionSkeleton />
+          ) : data.overdue.isError ? (
+            <ErrorState onRetry={() => void data.overdue.refetch()} />
+          ) : data.overdue.data?.items.length ? (
+            <div className="space-y-3">
+              {data.overdue.data.items.map((charge) => (
+                <ChargeLink
+                  key={charge.id}
+                  charge={charge}
+                  month={month}
+                  tone="overdue"
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState>Nenhuma cobrança vencida neste mês.</EmptyState>
+          )}
+        </section>
+        <section aria-labelledby="payments-heading" className="space-y-3">
+          <SectionHeading id="payments-heading">
+            Pagamentos recentes
+          </SectionHeading>
+          {data.recentPayments.isLoading ? (
+            <SectionSkeleton />
+          ) : data.recentPayments.isError ? (
+            <ErrorState onRetry={() => void data.recentPayments.refetch()} />
+          ) : data.recentPayments.data?.items.length ? (
+            <div className="space-y-3">
+              {data.recentPayments.data.items.map((charge) => (
+                <ChargeLink
+                  key={charge.id}
+                  charge={charge}
+                  month={month}
+                  tone="paid"
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyState>Nenhum pagamento recebido neste mês.</EmptyState>
+          )}
+        </section>
         <section aria-labelledby="pending-heading" className="space-y-3">
-          <h2 id="pending-heading" className="text-xl font-semibold">
+          <SectionHeading
+            id="pending-heading"
+            count={
+              summary?.pendingMonthlyConfirmations ??
+              data.pending.data?.length ??
+              0
+            }
+          >
             Confirmações pendentes
-          </h2>
+          </SectionHeading>
           {data.pending.isLoading ? (
             <SectionSkeleton />
           ) : data.pending.isError ? (
@@ -203,62 +407,6 @@ export function DashboardPage() {
             </div>
           ) : (
             <EmptyState>Nenhuma confirmação mensal pendente.</EmptyState>
-          )}
-        </section>
-        <section aria-labelledby="overdue-heading" className="space-y-3">
-          <h2 id="overdue-heading" className="text-xl font-semibold">
-            Cobranças vencidas
-          </h2>
-          {data.overdue.isLoading ? (
-            <SectionSkeleton />
-          ) : data.overdue.isError ? (
-            <ErrorState onRetry={() => void data.overdue.refetch()} />
-          ) : data.overdue.data?.items.length ? (
-            <div className="space-y-3">
-              {data.overdue.data.items.map((charge) => (
-                <ChargeLink key={charge.id} charge={charge} month={month} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState>Nenhuma cobrança vencida neste mês.</EmptyState>
-          )}
-        </section>
-        <section aria-labelledby="upcoming-heading" className="space-y-3">
-          <h2 id="upcoming-heading" className="text-xl font-semibold">
-            Próximos vencimentos
-          </h2>
-          {data.upcoming.isLoading ? (
-            <SectionSkeleton />
-          ) : data.upcoming.isError ? (
-            <ErrorState onRetry={() => void data.upcoming.refetch()} />
-          ) : data.upcoming.data?.items.length ? (
-            <div className="space-y-3">
-              {data.upcoming.data.items.map((charge) => (
-                <ChargeLink key={charge.id} charge={charge} month={month} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState>
-              Nenhuma cobrança em aberto próxima do vencimento.
-            </EmptyState>
-          )}
-        </section>
-        <section aria-labelledby="payments-heading" className="space-y-3">
-          <h2 id="payments-heading" className="text-xl font-semibold">
-            Pagamentos recentes
-          </h2>
-          {data.recentPayments.isLoading ? (
-            <SectionSkeleton />
-          ) : data.recentPayments.isError ? (
-            <ErrorState onRetry={() => void data.recentPayments.refetch()} />
-          ) : data.recentPayments.data?.items.length ? (
-            <div className="space-y-3">
-              {data.recentPayments.data.items.map((charge) => (
-                <ChargeLink key={charge.id} charge={charge} month={month} />
-              ))}
-            </div>
-          ) : (
-            <EmptyState>Nenhum pagamento recebido neste mês.</EmptyState>
           )}
         </section>
       </div>

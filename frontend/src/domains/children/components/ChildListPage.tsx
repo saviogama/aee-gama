@@ -52,10 +52,10 @@ export function ChildListPage() {
             filters.setQuery(search);
           }}
         >
-          <label className="field-label min-w-60 flex-1">
+          <label className="field-label !mb-0 min-w-60 flex-1">
             Buscar por nome
             <input
-              className="field-input"
+              className="field-input mt-2"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Digite um nome"
@@ -68,9 +68,7 @@ export function ChildListPage() {
         <div className="flex flex-wrap gap-2" aria-label="Filtro de arquivo">
           <button
             type="button"
-            className={
-              filters.archived ? 'secondary-button' : 'primary-button max-w-xs'
-            }
+            className={`filter-button ${filters.archived ? '' : 'filter-button-active'}`}
             aria-pressed={!filters.archived}
             onClick={() => filters.setArchived(false)}
           >
@@ -78,9 +76,7 @@ export function ChildListPage() {
           </button>
           <button
             type="button"
-            className={
-              filters.archived ? 'primary-button max-w-xs' : 'secondary-button'
-            }
+            className={`filter-button ${filters.archived ? 'filter-button-active' : ''}`}
             aria-pressed={filters.archived}
             onClick={() => filters.setArchived(true)}
           >
@@ -108,7 +104,13 @@ export function ChildListPage() {
                       Responsável: {child.guardianName}
                     </p>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      child.currentServicePlan
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
                     {child.currentServicePlan
                       ? 'Plano ativo'
                       : 'Sem plano ativo'}

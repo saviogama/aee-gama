@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { components } from '@/shared/api/generated/schema';
-import { businessToday } from '@/shared/utils/month';
+import { businessToday, shiftMonth } from '@/shared/utils/month';
 import type {
   Admin,
   AuthSession,
@@ -522,10 +522,19 @@ function pendingFor(month: string): Pending[] {
 }
 
 function summaryFor(month: string): Summary {
+  const activeServicePlans = month === '2026-01' ? 0 : 4;
+  const activeServicePlansTrend = Array.from({ length: 12 }, (_, index) => ({
+    month: shiftMonth(month, index - 11),
+    count:
+      activeServicePlans === 0
+        ? 0
+        : Math.max(0, activeServicePlans - (11 - index)),
+  }));
   if (month === '2026-01')
     return {
       month,
-      activeServicePlans: 0,
+      activeServicePlans,
+      activeServicePlansTrend,
       expectedRevenue: money('0.00'),
       receivedRevenue: money('0.00'),
       openCharges: 0,
@@ -535,7 +544,8 @@ function summaryFor(month: string): Summary {
     };
   return {
     month,
-    activeServicePlans: 4,
+    activeServicePlans,
+    activeServicePlansTrend,
     expectedRevenue: money('2450.00'),
     receivedRevenue: money('900.00'),
     openCharges: 2,

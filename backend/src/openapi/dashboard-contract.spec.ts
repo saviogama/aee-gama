@@ -17,6 +17,12 @@ describe('canonical dashboard contract', () => {
     const summary: components['schemas']['DashboardSummary'] = {
       month: '2026-08',
       activeServicePlans: 0,
+      activeServicePlansTrend: Array.from({ length: 12 }, (_, index) => ({
+        month: new Date(Date.UTC(2025, index + 8, 1))
+          .toISOString()
+          .slice(0, 7),
+        count: 0,
+      })),
       expectedRevenue: { amount: '0.00', currency: 'BRL' },
       receivedRevenue: { amount: '0.00', currency: 'BRL' },
       openCharges: 0,

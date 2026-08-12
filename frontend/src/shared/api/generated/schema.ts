@@ -707,9 +707,15 @@ export interface components {
             /** @description Optional immutable professional or business registration identifier. */
             registration?: string | null;
         };
+        ActiveServicePlanTrendPoint: {
+            month: components["schemas"]["YearMonth"];
+            count: number;
+        };
         DashboardSummary: {
             month: components["schemas"]["YearMonth"];
             activeServicePlans: number;
+            /** @description Twelve chronological active-plan counts ending in the requested month */
+            activeServicePlansTrend: components["schemas"]["ActiveServicePlanTrendPoint"][];
             expectedRevenue: components["schemas"]["Money"];
             /** @description Payments whose actual payment date falls in the selected month */
             receivedRevenue: components["schemas"]["Money"];

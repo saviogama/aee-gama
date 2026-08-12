@@ -42,8 +42,14 @@ describe('children management', () => {
       await screen.findByRole('heading', { name: 'Crianças' }),
     ).toBeInTheDocument();
     expect(await screen.findByText('Ana Souza')).toBeInTheDocument();
-    expect(screen.getByText('Plano ativo')).toBeInTheDocument();
+    expect(screen.getByText('Plano ativo')).toHaveClass('bg-emerald-100');
     expect(screen.getByText('Sem plano ativo')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ativas' })).toHaveClass(
+      'filter-button',
+    );
+    expect(screen.getByRole('button', { name: 'Arquivadas' })).toHaveClass(
+      'filter-button',
+    );
     expect(screen.queryByText('Carla Alves')).not.toBeInTheDocument();
   });
 
@@ -103,6 +109,7 @@ describe('children management', () => {
       '/admin/children/00000000-0000-0000-0000-000000000011',
     );
     await screen.findByRole('heading', { name: 'Ana Souza' });
+    expect(screen.getByText(/Nascimento:/)).toHaveTextContent('12/04/2018');
     await user.click(screen.getByRole('button', { name: 'Editar dados' }));
     const name = screen.getByLabelText('Nome completo');
     await user.clear(name);

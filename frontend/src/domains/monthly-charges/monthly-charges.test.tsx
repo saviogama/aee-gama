@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
@@ -34,6 +34,39 @@ function tomorrow(): string {
 afterEach(() => cleanup());
 
 describe('monthly-charge destination workflows', () => {
+  it('shows localized status pills for every charge state', async () => {
+    renderApplication('/admin/monthly-charges?month=2026-08');
+    await screen.findByRole('heading', { name: 'Cobranças mensais' });
+    expect(await screen.findByText('Vencida')).toHaveClass('bg-red-100');
+    expect(screen.getByText('Em aberto')).toHaveClass('bg-amber-100');
+    expect(screen.getByText('Paga')).toHaveClass('bg-emerald-100');
+    expect(screen.getByText('Cancelada')).toHaveClass('bg-slate-200');
+  });
+
+  it('orders detail cards and colors the status card', async () => {
+    renderApplication(
+      '/admin/monthly-charges/00000000-0000-0000-0000-000000000002?month=2026-08',
+    );
+    await screen.findByRole('heading', { name: 'Bruno Lima' });
+    const details = screen.getByText('Status').closest('section');
+    expect(details).not.toBeNull();
+    const labels = [
+      'Status',
+      'Valor total',
+      'Pagamento',
+      'Sessões planejadas',
+      'Sessões efetivas',
+      'Vencimento',
+    ].map((label) => within(details as HTMLElement).getByText(label));
+    for (let index = 0; index < labels.length - 1; index += 1) {
+      expect(
+        labels[index].compareDocumentPosition(labels[index + 1]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(labels[0].parentElement).toHaveClass('bg-amber-50');
+  });
+
   it('focuses the pending decision from the dashboard link', async () => {
     renderApplication(
       '/admin/monthly-charges?month=2026-08&servicePlanId=00000000-0000-0000-0000-000000000024',

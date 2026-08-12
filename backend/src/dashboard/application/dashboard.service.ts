@@ -38,6 +38,7 @@ export class DashboardService {
       return {
         month: referenceMonth,
         activeServicePlans: planMetrics.activeServicePlans,
+        activeServicePlansTrend: planMetrics.activeServicePlansTrend,
         expectedRevenue: {
           amount: chargeMetrics.expectedRevenue,
           currency: 'BRL',

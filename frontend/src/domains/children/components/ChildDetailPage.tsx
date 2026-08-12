@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ChildForm } from './ChildForm';
 import { PublicLinkPanel } from './PublicLinkPanel';
 import { ServicePlanSection } from '@/domains/service-plans';
+import { formatDate } from '@/shared/utils/month';
 import {
   useArchiveChild,
   useChild,
@@ -78,11 +79,17 @@ export function ChildDetailPage() {
           </p>
           <h1 className="mt-2 text-3xl font-semibold">{current.name}</h1>
           <p className="mt-2 text-slate-500">
-            Responsável: {current.guardian.name} · Nascimento:{' '}
-            {current.birthDate}
+            Nascimento: {formatDate(current.birthDate)}
+          </p>
+          <p className="mt-2 text-slate-500">
+            Responsável: {current.guardian.name}
           </p>
         </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700">
+        <span
+          className={`rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-700 ${
+            archived ? '' : 'bg-emerald-100 text-emerald-800'
+          }`}
+        >
           {archived ? 'Arquivada' : 'Ativa'}
         </span>
       </div>
@@ -127,7 +134,7 @@ export function ChildDetailPage() {
       {!archived && (
         <section className="space-y-4 rounded-2xl border border-red-200 bg-white p-5">
           <h2 className="text-xl font-semibold">Ações do cadastro</h2>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {current.canDelete ? (
               <button
                 type="button"

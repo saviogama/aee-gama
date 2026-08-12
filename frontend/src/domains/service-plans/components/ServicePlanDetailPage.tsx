@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { ServicePlanForm } from './ServicePlanForm';
+import { formatDate, formatMoney } from '@/shared/utils/month';
 import {
   useArchiveServicePlan,
   useCancelServicePlan,
@@ -116,7 +117,7 @@ export function ServicePlanDetailPage() {
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-slate-500">Data de início</dt>
-              <dd className="font-medium">{current.startDate}</dd>
+              <dd className="font-medium">{formatDate(current.startDate)}</dd>
             </div>
             <div>
               <dt className="text-slate-500">Dia de vencimento</dt>
@@ -125,7 +126,9 @@ export function ServicePlanDetailPage() {
             <div>
               <dt className="text-slate-500">Data final</dt>
               <dd className="font-medium">
-                {current.endDate ?? 'Sem data final'}
+                {current.endDate
+                  ? formatDate(current.endDate)
+                  : 'Sem data final'}
               </dd>
             </div>
             <div>
@@ -133,9 +136,9 @@ export function ServicePlanDetailPage() {
               <dd className="font-medium">{current.plannedSessions} por mês</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Valor mensal padrão</dt>
+              <dt className="text-slate-500">Valor mensal</dt>
               <dd className="font-medium">
-                R$ {current.defaultMonthlyAmount.amount}
+                {formatMoney(current.defaultMonthlyAmount)}
               </dd>
             </div>
           </dl>

@@ -1501,11 +1501,24 @@ components:
             - type: "null"
           description: Optional immutable professional or business registration identifier.
 
+    ActiveServicePlanTrendPoint:
+      type: object
+      required:
+        - month
+        - count
+      properties:
+        month:
+          $ref: "#/components/schemas/YearMonth"
+        count:
+          type: integer
+          minimum: 0
+
     DashboardSummary:
       type: object
       required:
         - month
         - activeServicePlans
+        - activeServicePlansTrend
         - expectedRevenue
         - receivedRevenue
         - openCharges
@@ -1518,6 +1531,13 @@ components:
         activeServicePlans:
           type: integer
           minimum: 0
+        activeServicePlansTrend:
+          type: array
+          minItems: 12
+          maxItems: 12
+          description: Twelve chronological active-plan counts ending in the requested month
+          items:
+            $ref: "#/components/schemas/ActiveServicePlanTrendPoint"
         expectedRevenue:
           $ref: "#/components/schemas/Money"
         receivedRevenue:

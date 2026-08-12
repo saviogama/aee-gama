@@ -25,7 +25,7 @@ const common = {
     .trim()
     .regex(
       positiveAmount,
-      'Informe um valor mensal positivo com duas casas decimais (ex.: 850.00).',
+      'Informe um valor mensal maior que zero.',
     ),
 };
 

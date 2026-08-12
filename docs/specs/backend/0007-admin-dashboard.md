@@ -28,6 +28,9 @@ For selected `month` (`YYYY-MM`):
 
 - `activeServicePlans`: plans whose lifecycle covers the selected reference
   month and which were not canceled before that month;
+- `activeServicePlansTrend`: exactly 12 chronological active-plan counts ending
+  in the selected reference month, each using the same lifecycle rules as
+  `activeServicePlans`;
 - `expectedRevenue`: sum of non-canceled charges whose reference month is the
   selected month;
 - `receivedRevenue`: sum of payments whose actual `paidOn` month is selected,
@@ -65,6 +68,8 @@ a two-decimal BRL string.
 ## Acceptance Criteria
 
 - Every metric follows the stated reference-month versus paid-month definition.
+- The active-plan trend contains 12 chronological lifecycle-aware points ending
+  in the selected month.
 - Canceled charges do not contribute expected revenue.
 - Empty months return zero-valued valid responses.
 - Upcoming/recent list limits and server ordering are deterministic.
@@ -74,6 +79,6 @@ a two-decimal BRL string.
 
 ## Non-Goals
 
-- charts, forecasting, reports, exports;
+- chart presentation, forecasting, reports, exports;
 - cached/materialized analytics in the initial implementation;
 - financial collection or automatic reconciliation.

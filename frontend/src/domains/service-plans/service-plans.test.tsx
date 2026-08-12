@@ -61,7 +61,7 @@ describe('service-plan management', () => {
     });
     expect(screen.getByText('28/02/2026')).toBeInTheDocument();
     expect(screen.getByText(/dia 31 do mês seguinte/)).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Valor mensal padrão (BRL)'), {
+    fireEvent.change(screen.getByLabelText('Valor mensal'), {
       target: { value: '500.00' },
     });
     await user.click(screen.getByRole('button', { name: 'Criar plano' }));
@@ -90,7 +90,7 @@ describe('service-plan management', () => {
     renderChild('00000000-0000-0000-0000-000000000011');
     await screen.findByRole('heading', { name: 'Ana Souza' });
     await user.click(await screen.findByRole('button', { name: 'Editar' }));
-    const amount = screen.getByLabelText('Valor mensal padrão (BRL)');
+    const amount = screen.getByLabelText('Valor mensal');
     fireEvent.change(amount, { target: { value: '900.00' } });
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
     expect(
@@ -115,7 +115,7 @@ describe('service-plan management', () => {
     fireEvent.change(screen.getByLabelText('Data de início'), {
       target: { value: '2026-01-31' },
     });
-    fireEvent.change(screen.getByLabelText('Valor mensal padrão (BRL)'), {
+    fireEvent.change(screen.getByLabelText('Valor mensal'), {
       target: { value: '500.00' },
     });
     fireEvent.change(screen.getByLabelText('Sessões planejadas por mês'), {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { ServicePlanForm } from './ServicePlanForm';
+import { formatDate, formatMoney } from '@/shared/utils/month';
 import {
   useCancelServicePlan,
   useCreateServicePlan,
@@ -61,7 +62,7 @@ function PlanDetails({ plan }: { plan: ServicePlan }) {
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
       <div>
         <dt className="text-slate-500">Início</dt>
-        <dd className="font-medium">{plan.startDate}</dd>
+        <dd className="font-medium">{formatDate(plan.startDate)}</dd>
       </div>
       <div>
         <dt className="text-slate-500">Vencimento</dt>
@@ -72,17 +73,16 @@ function PlanDetails({ plan }: { plan: ServicePlan }) {
         <dd className="font-medium">{plan.plannedSessions} por mês</dd>
       </div>
       <div>
-        <dt className="text-slate-500">Valor mensal padrão</dt>
+        <dt className="text-slate-500">Valor mensal</dt>
         <dd className="font-medium">
-          {new Intl.NumberFormat('pt-BR', {
-            style: 'currency',
-            currency: plan.defaultMonthlyAmount.currency,
-          }).format(Number(plan.defaultMonthlyAmount.amount))}
+          {formatMoney(plan.defaultMonthlyAmount)}
         </dd>
       </div>
       <div className="sm:col-span-2">
         <dt className="text-slate-500">Data final</dt>
-        <dd className="font-medium">{plan.endDate ?? 'Sem data final'}</dd>
+        <dd className="font-medium">
+          {plan.endDate ? formatDate(plan.endDate) : 'Sem data final'}
+        </dd>
       </div>
     </dl>
   );
@@ -152,8 +152,7 @@ export function ServicePlanSection({
         <div>
           <h2 className="text-xl font-semibold">Plano de serviço</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Um plano ativo por criança; alterações financeiras valem somente
-            para meses futuros.
+            Um plano ativo por criança
           </p>
         </div>
         {!readOnly && !plan && !creating && (

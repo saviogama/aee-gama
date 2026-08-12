@@ -35,14 +35,23 @@ export function AdminShell() {
         className="border-b border-slate-200 bg-white print:hidden"
         aria-label="Navegação principal"
       >
-        <div className="mx-auto flex max-w-6xl gap-4 px-6 py-3 text-sm">
-          <Link className="underline" to="/admin">
+        <div className="mx-auto flex max-w-6xl flex-wrap gap-x-8 gap-y-3 px-6 py-4 text-base font-semibold tracking-tight">
+          <Link
+            className="underline decoration-slate-400 underline-offset-8 transition hover:decoration-slate-900"
+            to="/admin"
+          >
             Dashboard
           </Link>
-          <Link className="underline" to="/admin/children">
+          <Link
+            className="underline decoration-slate-400 underline-offset-8 transition hover:decoration-slate-900"
+            to="/admin/children"
+          >
             Crianças
           </Link>
-          <Link className="underline" to="/admin/monthly-charges">
+          <Link
+            className="underline decoration-slate-400 underline-offset-8 transition hover:decoration-slate-900"
+            to="/admin/monthly-charges"
+          >
             Cobranças mensais
           </Link>
         </div>

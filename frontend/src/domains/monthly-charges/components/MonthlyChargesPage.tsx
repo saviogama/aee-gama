@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CurrencyInput } from '@/shared/components/CurrencyInput';
 import { formatDate, formatMoney, formatMonth } from '@/shared/utils/month';
 import {
   useChargeMonth,
@@ -16,6 +17,10 @@ import {
   type PauseValues,
 } from '../utils/schemas';
 import { errorMessage, getFieldErrors, isConflict } from '../utils/errors';
+import {
+  chargeStatusPresentation,
+  chargeVisualStatus,
+} from '../utils/status';
 import type { PendingMonthlyConfirmation } from '../types/monthly-charge';
 
 function Failure({ retry }: { retry: () => void }) {
@@ -147,10 +152,20 @@ function PendingDecision({
           </label>
           <label className="field-label">
             Valor total
-            <input
-              className="field-input"
-              inputMode="decimal"
-              {...confirmation.register('amount')}
+            <Controller
+              control={confirmation.control}
+              name="amount"
+              render={({ field }) => (
+                <CurrencyInput
+                  className="field-input"
+                  aria-label="Valor total"
+                  name={field.name}
+                  value={field.value}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  onValueChange={field.onChange}
+                />
+              )}
             />
             {confirmation.formState.errors.amount && (
               <span className="field-error">
@@ -332,22 +347,36 @@ export function MonthlyChargesPage() {
         ) : data.charges.data?.items.length ? (
           <>
             <div className="mt-3 grid gap-3">
-              {data.charges.data.items.map((charge) => (
-                <Link
-                  key={charge.id}
-                  to={`/admin/monthly-charges/${charge.id}?month=${month}`}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 hover:border-slate-900"
-                >
-                  <div className="flex flex-wrap justify-between gap-2">
-                    <span className="font-semibold">{charge.childName}</span>
-                    <span>{formatMoney(charge.totalAmount)}</span>
-                  </div>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Vencimento: {formatDate(charge.dueDate)} ·{' '}
-                    {statusLabel(charge.status, charge.overdue)}
-                  </p>
-                </Link>
-              ))}
+              {data.charges.data.items.map((charge) => {
+                const presentation =
+                  chargeStatusPresentation[
+                    chargeVisualStatus(charge.status, charge.overdue)
+                  ];
+                return (
+                  <Link
+                    key={charge.id}
+                    to={`/admin/monthly-charges/${charge.id}?month=${month}`}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-900"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <span className="font-semibold">{charge.childName}</span>
+                        <p className="mt-1 text-sm text-slate-500">
+                          Vencimento: {formatDate(charge.dueDate)}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span>{formatMoney(charge.totalAmount)}</span>
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-medium ${presentation.badge}`}
+                        >
+                          {presentation.label}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
             {totalPages > 1 && (
               <div className="mt-4 flex items-center justify-between gap-3 text-sm">
@@ -381,13 +410,4 @@ export function MonthlyChargesPage() {
       </section>
     </div>
   );
-}
-
-function statusLabel(status: 'OPEN' | 'PAID' | 'CANCELED', overdue: boolean) {
-  if (status === 'OPEN' && overdue) return 'Vencida';
-  return status === 'OPEN'
-    ? 'Em aberto'
-    : status === 'PAID'
-      ? 'Paga'
-      : 'Cancelada';
 }

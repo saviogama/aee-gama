@@ -41,7 +41,7 @@ export function PublicChildHistoryPage() {
         </p>
         <p className="rounded-2xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-600 shadow-sm">
           Este é um registro somente para consulta, fornecido pelo responsável
-          administrativo. O sistema não recebe nem processa pagamentos.
+          administrativo.
         </p>
       </header>
 

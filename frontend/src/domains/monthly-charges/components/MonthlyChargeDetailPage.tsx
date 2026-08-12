@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CurrencyInput } from '@/shared/components/CurrencyInput';
 import { formatDate, formatMoney, formatMonth } from '@/shared/utils/month';
 import {
   useCancelCharge,
@@ -11,6 +12,10 @@ import {
 } from '../hooks/use-monthly-charges';
 import { editSchema, type EditValues } from '../utils/schemas';
 import { errorMessage, getFieldErrors, isConflict } from '../utils/errors';
+import {
+  chargeStatusPresentation,
+  chargeVisualStatus,
+} from '../utils/status';
 import { PaymentConfirmationSection } from './PaymentConfirmationSection';
 
 export function MonthlyChargeDetailPage() {
@@ -51,6 +56,10 @@ export function MonthlyChargeDetailPage() {
   const visibleCharge = payment.data?.monthlyCharge ?? cancel.data ?? charge;
   const editable = visibleCharge.status === 'OPEN' && !payment.data;
   const overdue = visibleCharge.status === 'OPEN' && visibleCharge.overdue;
+  const statusPresentation =
+    chargeStatusPresentation[
+      chargeVisualStatus(visibleCharge.status, overdue)
+    ];
 
   return (
     <div className="space-y-6">
@@ -74,21 +83,13 @@ export function MonthlyChargeDetailPage() {
       </div>
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Info
-          label="Sessões planejadas"
-          value={String(visibleCharge.plannedSessions)}
-        />
-        <Info
-          label="Sessões efetivas"
-          value={String(visibleCharge.effectiveSessions)}
+          label="Status"
+          value={statusPresentation.label}
+          className={statusPresentation.card}
         />
         <Info
           label="Valor total"
           value={formatMoney(visibleCharge.totalAmount)}
-        />
-        <Info label="Vencimento" value={formatDate(visibleCharge.dueDate)} />
-        <Info
-          label="Status"
-          value={statusLabel(visibleCharge.status, overdue)}
         />
         <Info
           label="Pagamento"
@@ -98,6 +99,15 @@ export function MonthlyChargeDetailPage() {
               : 'Não recebido'
           }
         />
+        <Info
+          label="Sessões planejadas"
+          value={String(visibleCharge.plannedSessions)}
+        />
+        <Info
+          label="Sessões efetivas"
+          value={String(visibleCharge.effectiveSessions)}
+        />
+        <Info label="Vencimento" value={formatDate(visibleCharge.dueDate)} />
       </section>
       {visibleCharge.receipt && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
@@ -156,10 +166,20 @@ export function MonthlyChargeDetailPage() {
             </label>
             <label className="field-label">
               Valor total
-              <input
-                className="field-input"
-                inputMode="decimal"
-                {...editForm.register('amount')}
+              <Controller
+                control={editForm.control}
+                name="amount"
+                render={({ field }) => (
+                  <CurrencyInput
+                    className="field-input"
+                    aria-label="Valor total"
+                    name={field.name}
+                    value={field.value}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    onValueChange={field.onChange}
+                  />
+                )}
               />
               {editForm.formState.errors.amount && (
                 <span className="field-error">
@@ -251,20 +271,19 @@ function FieldMessage({ error, field }: { error: unknown; field: string }) {
   return match ? <span className="field-error">{match.message}</span> : null;
 }
 
-function Info({ label, value }: { label: string; value: string }) {
+function Info({
+  label,
+  value,
+  className = 'border-slate-200 bg-white',
+}: {
+  label: string;
+  value: string;
+  className?: string;
+}) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
+    <div className={`rounded-2xl border p-4 ${className}`}>
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-2 font-semibold">{value}</p>
     </div>
   );
-}
-
-function statusLabel(status: 'OPEN' | 'PAID' | 'CANCELED', overdue: boolean) {
-  if (status === 'OPEN' && overdue) return 'Vencida';
-  return status === 'OPEN'
-    ? 'Em aberto'
-    : status === 'PAID'
-      ? 'Paga'
-      : 'Cancelada';
 }

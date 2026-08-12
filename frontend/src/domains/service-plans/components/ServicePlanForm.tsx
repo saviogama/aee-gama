@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CurrencyInput } from '@/shared/components/CurrencyInput';
 import { deriveEndDate, dueRule, formatDerivedDate } from '../utils/dates';
 import { getFieldErrors, getResponseStatus } from '../utils/errors';
 import { servicePlanSchema } from '../utils/schemas';
@@ -152,17 +153,23 @@ export function ServicePlanForm({
         )}
       </label>
       <label className="field-label">
-        Valor mensal padrão (BRL)
-        <input
-          className="field-input"
-          inputMode="decimal"
-          aria-label="Valor mensal padrão (BRL)"
-          placeholder="850.00"
-          {...form.register('defaultMonthlyAmount')}
+        Valor mensal
+        <Controller
+          control={form.control}
+          name="defaultMonthlyAmount"
+          render={({ field }) => (
+            <CurrencyInput
+              className="field-input"
+              aria-label="Valor mensal"
+              placeholder="R$ 850,00"
+              name={field.name}
+              value={field.value}
+              ref={field.ref}
+              onBlur={field.onBlur}
+              onValueChange={field.onChange}
+            />
+          )}
         />
-        <span className="text-xs text-slate-500">
-          Use ponto e duas casas decimais. O valor deve ser positivo.
-        </span>
         {form.formState.errors.defaultMonthlyAmount && (
           <span className="field-error">
             {form.formState.errors.defaultMonthlyAmount.message}

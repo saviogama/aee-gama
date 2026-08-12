@@ -25,7 +25,17 @@ describe('dashboard', () => {
     ).toBeInTheDocument();
     expect(await screen.findByText('Receita esperada')).toBeInTheDocument();
     expect(
+      screen.getByRole('img', { name: /Histórico de planos ativos/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Alta de 1 em relação ao mês anterior'),
+    ).toHaveClass('text-emerald-700');
+    expect(
       screen.getByRole('heading', { name: 'Confirmações pendentes' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('1 cobranças vencidas')).toBeInTheDocument();
+    expect(
+      screen.getByLabelText('1 confirmações pendentes'),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Davi Costa/ })).toHaveAttribute(
       'href',
@@ -35,6 +45,36 @@ describe('dashboard', () => {
       'href',
       expect.stringContaining('/admin/monthly-charges/'),
     );
+    expect(screen.getByRole('link', { name: /Ana Souza/ })).toHaveClass(
+      'bg-red-50',
+    );
+    expect(screen.getByRole('link', { name: /Carla Alves/ })).toHaveClass(
+      'bg-emerald-50',
+    );
+    const upcoming = screen.getByRole('heading', {
+      name: 'Próximos vencimentos',
+    });
+    const overdue = screen.getByRole('heading', {
+      name: 'Cobranças vencidas',
+    });
+    const payments = screen.getByRole('heading', {
+      name: 'Pagamentos recentes',
+    });
+    const pending = screen.getByRole('heading', {
+      name: 'Confirmações pendentes',
+    });
+    expect(
+      upcoming.compareDocumentPosition(overdue) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      overdue.compareDocumentPosition(payments) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      payments.compareDocumentPosition(pending) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('changes the selected month and refreshes dependent content', async () => {
@@ -42,7 +82,6 @@ describe('dashboard', () => {
     await screen.findByText('Receita esperada');
     await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
     expect(window.location.search).toContain('month=2026-07');
-    expect(await screen.findByText('Visão operacional')).toBeInTheDocument();
   });
 
   it('treats a month with no charges as valid empty data', async () => {

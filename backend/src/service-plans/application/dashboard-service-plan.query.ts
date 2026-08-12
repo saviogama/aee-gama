@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 
 export type DashboardServicePlanMetrics = {
   activeServicePlans: number;
+  activeServicePlansTrend: Array<{ month: string; count: number }>;
   pendingEligiblePlanIds: string[];
 };
 
