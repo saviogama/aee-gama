@@ -42,5 +42,11 @@ function expectedRequirement(
   ) {
     return 'refresh';
   }
+  if (
+    security?.some((requirement) => 'cronSecret' in requirement) &&
+    !security.some((requirement) => 'bearerAuth' in requirement)
+  ) {
+    return 'cron';
+  }
   return 'bearer';
 }

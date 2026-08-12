@@ -37,6 +37,7 @@ import { ServicePlansRepository } from './infrastructure/service-plans.repositor
 jest.setTimeout(120_000);
 
 const ACCESS_SECRET = 'service-plan-integration-secret-32-chars';
+const CRON_SECRET = 'service-plan-cron-secret-at-least-32-chars';
 
 describe('service-plan management with PostgreSQL', () => {
   let app: INestApplication;
@@ -54,6 +55,7 @@ describe('service-plan management with PostgreSQL', () => {
           load: [
             () => ({
               JWT_ACCESS_SECRET: ACCESS_SECRET,
+              CRON_SECRET,
               AUTH_REFRESH_TTL_DAYS: 30,
               AUTH_COOKIE_SECURE: false,
               PUBLIC_APP_URL: 'https://public.example',
@@ -273,6 +275,35 @@ describe('service-plan management with PostgreSQL', () => {
     expect(visible.body.items).toHaveLength(0);
     expect(archived.body.items).toHaveLength(1);
     expect(await database.getRepository(MonthlyChargeEntity).count()).toBe(4);
+  });
+
+  it('authenticates external materialization and remains retry-safe', async () => {
+    const childId = await createChild('Scheduler');
+    await createPlan(childId);
+
+    await request(app.getHttpServer())
+      .post('/api/internal/jobs/materialize-service-plans')
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/internal/jobs/materialize-service-plans')
+      .set('X-Cron-Secret', 'invalid-secret-value-with-32-characters')
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/internal/jobs/materialize-service-plans')
+      .set('X-Cron-Secret', CRON_SECRET)
+      .expect(200)
+      .expect({ created: 1, ended: 1 });
+    await request(app.getHttpServer())
+      .post('/api/internal/jobs/materialize-service-plans')
+      .set('X-Cron-Secret', CRON_SECRET)
+      .expect(200)
+      .expect({ created: 0, ended: 0 });
+
+    const decisions = (await database.query(
+      'SELECT COUNT(*)::int AS count FROM "monthly_service_decisions"',
+    )) as { count: number }[];
+    expect(decisions[0]?.count).toBe(2);
   });
 
   it('enforces cancel/archive state transitions and preserves existing financial history', async () => {

@@ -11,9 +11,19 @@ Use accepted ADRs for architectural decisions, usage patterns, and constraints. 
 ```text
 backend/
 frontend/
+scheduler/
 ```
 
-The project is maintained as a monorepo with independent frontend and backend applications.
+The project is maintained as a monorepo with independent frontend, backend, and
+scheduled-trigger npm applications. There is no root npm workspace.
+
+## Production Hosting
+
+- Cloudflare Pages serves frontend static assets.
+- Cloudflare Pages Functions proxy the same-origin `/api/*` path.
+- A standalone Cloudflare Worker owns the external Cron Trigger.
+- Render runs the NestJS web service.
+- Neon provides PostgreSQL.
 
 ## Frontend
 
@@ -93,3 +103,4 @@ Runtime schema synchronization is forbidden.
 - Add dependencies only when required by the approved scope.
 - Do not introduce competing libraries for responsibilities already covered by this stack without an accepted architectural decision.
 - Keep frontend and backend dependency versions in their respective manifests.
+- Keep scheduler dependency versions in its own manifest and lockfile.

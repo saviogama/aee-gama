@@ -13,7 +13,8 @@ Zustand, Zod, Tailwind CSS, shadcn/ui, React Hook Form, Vitest, Testing Library,
 ESLint, Prettier, and Storybook.
 
 The backend uses TypeScript, NestJS 11, Express, TypeORM, PostgreSQL, Jest,
-Supertest, ESLint, and Prettier.
+Supertest, ESLint, and Prettier. A third independent `scheduler/` package hosts
+the Cloudflare scheduled Worker used in production.
 
 ## Environment setup
 
@@ -52,6 +53,9 @@ Active environment files are ignored by Git. Do not commit real credentials.
 `AUTH_REFRESH_TTL_DAYS` defaults to 30. Keep `AUTH_COOKIE_SECURE=false` only
 for local HTTP development; deployments served over HTTPS must set it to
 `true`.
+
+`CRON_SECRET` must also contain at least 32 random characters and must be
+different from the JWT secret and administrator password.
 
 ## Start PostgreSQL
 
@@ -149,6 +153,7 @@ Run these from `backend/`:
 npm run start:dev
 npm run build
 npm run start:prod
+npm run check:deployment
 npm test
 npm run test:cov
 npm run lint
@@ -159,6 +164,34 @@ npm run seed:admin
 npm run migration:run
 npm run migration:revert
 ```
+
+`npm run start:deploy` runs compiled migrations and then starts the compiled
+server. It is the Render startup command and is not needed during ordinary
+local development.
+
+## Scheduler commands
+
+Run these from `scheduler/`:
+
+```text
+npm ci
+npm test -- --run
+npm run typecheck
+npm run lint
+npm run format:check
+npm run deploy:dry-run
+```
+
+The scheduler is an independently deployed Cloudflare Worker. It calls the
+backend's authenticated materialization job and does not contain domain or
+database logic.
+
+## Production deployment
+
+The supported production topology is Cloudflare Pages and Pages Functions,
+Render, Neon PostgreSQL, and a Cloudflare Cron Worker. Follow the complete
+[`docs/deployment.md`](docs/deployment.md) runbook for configuration,
+provisioning, deployment order, smoke tests, secret rotation, and rollback.
 
 Generate a named migration after changing entities:
 

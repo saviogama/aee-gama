@@ -492,6 +492,24 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /internal/jobs/materialize-service-plans:
+    post:
+      tags: [Service Plans]
+      operationId: materializeFixedEndServicePlans
+      security:
+        - cronSecret: []
+      responses:
+        "200":
+          description: Fixed-end service plans materialized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePlanMaterializationResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /monthly-confirmations:
     get:
       tags: [Monthly Charges]
@@ -829,6 +847,11 @@ components:
       in: cookie
       name: refresh_token
 
+    cronSecret:
+      type: apiKey
+      in: header
+      name: X-Cron-Secret
+
   parameters:
     ChildId:
       name: childId
@@ -952,6 +975,18 @@ components:
         status:
           type: string
           const: ok
+
+    ServicePlanMaterializationResult:
+      type: object
+      additionalProperties: false
+      required: [created, ended]
+      properties:
+        created:
+          type: integer
+          minimum: 0
+        ended:
+          type: integer
+          minimum: 0
 
     Admin:
       type: object

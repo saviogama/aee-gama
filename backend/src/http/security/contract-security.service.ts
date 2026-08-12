@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { parseCanonicalOpenApi } from '../../openapi/canonical-open-api';
 
-export type ContractSecurityRequirement = 'public' | 'refresh' | 'bearer';
+export type ContractSecurityRequirement =
+  'public' | 'refresh' | 'cron' | 'bearer';
 
 type SecurityRequirementObject = Record<string, string[]>;
 
@@ -68,6 +69,12 @@ export class ContractSecurityService {
       !security.some((requirement) => 'bearerAuth' in requirement)
     ) {
       return 'refresh';
+    }
+    if (
+      security?.some((requirement) => 'cronSecret' in requirement) &&
+      !security.some((requirement) => 'bearerAuth' in requirement)
+    ) {
+      return 'cron';
     }
     return 'bearer';
   }

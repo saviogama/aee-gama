@@ -6,6 +6,7 @@ export type Environment = {
   JWT_ACCESS_SECRET: string;
   AUTH_REFRESH_TTL_DAYS: number;
   AUTH_COOKIE_SECURE: boolean;
+  CRON_SECRET: string;
   PUBLIC_APP_URL: string;
   RECEIPT_ISSUER_REGISTRATION: string | null;
 };
@@ -93,6 +94,11 @@ export function validateEnvironment(
     throw new Error('AUTH_COOKIE_SECURE must be true or false.');
   }
 
+  const cronSecret = String(input.CRON_SECRET ?? '');
+  if (cronSecret.length < 32) {
+    throw new Error('CRON_SECRET must contain at least 32 characters.');
+  }
+
   const publicAppUrl = String(input.PUBLIC_APP_URL ?? 'http://127.0.0.1:4173');
   let parsedPublicAppUrl: URL;
   try {
@@ -116,6 +122,7 @@ export function validateEnvironment(
     JWT_ACCESS_SECRET: jwtAccessSecret,
     AUTH_REFRESH_TTL_DAYS: refreshTtlDays,
     AUTH_COOKIE_SECURE: cookieSecureValue === 'true',
+    CRON_SECRET: cronSecret,
     PUBLIC_APP_URL: publicAppUrl.replace(/\/$/, ''),
     RECEIPT_ISSUER_REGISTRATION: receiptIssuerRegistration,
   };

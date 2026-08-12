@@ -4,15 +4,21 @@
   "version": "0.1.0",
   "description": "AEE management backend",
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24 <25"
+  },
   "scripts": {
     "build": "nest build",
     "check:api": "node scripts/check-api.mjs",
+    "check:deployment": "node scripts/check-deployment.mjs",
+    "check:production-start": "node scripts/check-production-start.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"*.{json,mjs}\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"*.{json,mjs}\"",
     "generate:api": "node scripts/generate-api.mjs",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
+    "start:deploy": "npm run migration:run:prod && npm run start:prod",
     "lint": "eslint src --max-warnings=0",
     "test": "jest --runInBand",
     "test:integration": "jest --config jest.postgres.config.mjs --runInBand",
@@ -20,6 +26,7 @@
     "test:cov": "jest --coverage --runInBand",
     "migration:generate": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:generate",
     "migration:run": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:run",
+    "migration:run:prod": "typeorm -d dist/database/data-source.js migration:run",
     "migration:revert": "typeorm-ts-node-commonjs -d src/database/data-source.ts migration:revert",
     "seed:admin": "ts-node src/auth/infrastructure/seed-admin.ts",
     "materialize:service-plans": "ts-node src/service-plans/infrastructure/run-materializer.ts"
@@ -30,7 +37,6 @@
     "@nestjs/core": "11.1.28",
     "@nestjs/jwt": "11.0.2",
     "@nestjs/platform-express": "11.1.28",
-    "@nestjs/schedule": "6.1.0",
     "@nestjs/swagger": "11.4.6",
     "@nestjs/typeorm": "11.0.3",
     "argon2": "0.44.0",

@@ -320,6 +320,7 @@ function runSeedCommand(databaseUrl: string, password: string): string {
         DATABASE_URL: databaseUrl,
         DB_SSL: 'false',
         JWT_ACCESS_SECRET: ACCESS_SECRET,
+        CRON_SECRET: 'auth-seed-cron-secret-at-least-32-chars',
         AUTH_REFRESH_TTL_DAYS: '30',
         AUTH_COOKIE_SECURE: 'false',
         ADMIN_SEED_PASSWORD: password,

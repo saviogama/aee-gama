@@ -18,9 +18,10 @@ async function bootstrap(): Promise<void> {
   });
   app.useGlobalPipes(createValidationPipe());
   setupOpenApi(app);
+  app.enableShutdownHooks();
 
   const port = config.getOrThrow<number>('PORT');
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   Logger.log(`AEE Gama backend listening on port ${port}`, 'Bootstrap');
 }
 

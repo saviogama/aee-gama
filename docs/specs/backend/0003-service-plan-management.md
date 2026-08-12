@@ -25,6 +25,7 @@ charge, and preserve immutable monthly snapshots when plan defaults change.
 - `updateServicePlan`
 - `cancelServicePlan`
 - `archiveServicePlan`
+- `materializeFixedEndServicePlans` (internal scheduler integration)
 
 ## Persistence
 
@@ -71,6 +72,11 @@ per child even under concurrent requests.
 
 - An idempotent application job creates each fixed-end plan's monthly charge at
   the beginning of its reference month through the final month.
+- An external scheduler invokes the job through a dedicated secret-authenticated
+  internal HTTP operation. The backend remains responsible for calculating the
+  current `America/Sao_Paulo` reference month.
+- The application process does not own an in-process automated schedule. A
+  trusted manual command remains available for recovery and local operation.
 - The job uses the plan defaults current at materialization time and the same
   snapshot/due-date rules as initial creation.
 - A unique `(servicePlanId, referenceMonth)` decision boundary prevents duplicate

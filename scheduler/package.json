@@ -1,0 +1,27 @@
+{
+  "name": "aee-gama-scheduler",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "test": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --max-warnings=0",
+    "format": "prettier --write \"src/**/*.ts\" \"*.{json,jsonc,mjs}\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"*.{json,jsonc,mjs}\"",
+    "deploy:dry-run": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20260812.1",
+    "@eslint/js": "^9.38.0",
+    "eslint": "^9.38.0",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^3.2.4",
+    "wrangler": "4.122.0"
+  }
+}

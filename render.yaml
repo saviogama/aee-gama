@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: aee-gama-api
+    runtime: node
+    plan: free
+    buildCommand: cd backend && npm ci && npm run check:api && npm run build
+    startCommand: cd backend && npm run start:deploy
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: CORS_ORIGIN
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: AUTH_REFRESH_TTL_DAYS
+        value: "30"
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: PUBLIC_APP_URL
+        sync: false
+      - key: RECEIPT_ISSUER_REGISTRATION
+        sync: false

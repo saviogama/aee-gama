@@ -31,3 +31,10 @@ frontend/playwright-report/
 frontend/.env.*
 !frontend/.env.example
 frontend/storybook-static/
+
+frontend/.dev.vars*
+frontend/.wrangler/
+
+scheduler/node_modules/
+scheduler/.dev.vars*
+scheduler/.wrangler/

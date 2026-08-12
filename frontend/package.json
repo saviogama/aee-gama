@@ -13,7 +13,8 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "generate:api": "node scripts/generate-api.mjs",
-    "check:api": "node scripts/check-api.mjs"
+    "check:api": "node scripts/check-api.mjs",
+    "check:functions": "tsc -p tsconfig.functions.json"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

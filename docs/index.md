@@ -9,6 +9,11 @@ verifying, and completing features.
 
 See [`stack.md`](./stack.md) for the project stack and dependency constraints.
 
+## Production Deployment
+
+See [`deployment.md`](./deployment.md) for the Cloudflare, Render, and Neon
+deployment and operations runbook.
+
 ## Domain
 
 - [`glossary.md`](./glossary.md): canonical product terminology and business rules.
