@@ -44,15 +44,24 @@ the single initial administrator.
 ### Session
 
 - Protect all `/admin` routes.
-- On initial application load, restore the session through the API.
+- On initial application load, wait for application readiness and then restore
+  the session through the API.
 - When an access token expires, attempt one session refresh before redirecting.
-- If refresh fails, clear local session state and redirect to `/login`.
+- If initial restoration returns `401`, clear local session state and continue
+  to `/login`.
+- If initial restoration fails because of a network, timeout, malformed response,
+  or `5xx` error, preserve local session data, keep protected content blocked,
+  and offer a retry without changing the requested route.
+- If the one refresh attempt for an already authenticated request fails, clear
+  local session state and redirect to `/login`.
 - Logout must call the API, clear local session state, and redirect to `/login`.
 
 ### UI
 
 - Use a focused Apple-like light interface.
 - Show explicit loading, invalid-credentials, and unexpected-error states.
+- Use a simple, non-technical loading message and animation while application
+  readiness or session restoration is pending.
 - Prevent duplicate submissions.
 - Preserve no password value after a failed or completed attempt.
 
@@ -63,6 +72,7 @@ the single initial administrator.
 - unexpected server error;
 - successful session refresh;
 - expired or invalid refresh session;
+- temporarily unavailable session restoration followed by a successful retry;
 - successful logout.
 
 ## Acceptance Criteria
@@ -71,7 +81,9 @@ the single initial administrator.
 - Valid credentials open the admin application.
 - Invalid credentials display a generic error.
 - A valid refresh session restores access after reload.
-- A failed refresh returns the user to login.
+- An invalid refresh session returns the user to login.
+- Temporary restoration failures keep protected content blocked and can be
+  retried without discarding session data.
 - Logout ends the local session.
 - Tests cover login, route protection, refresh failure, and logout.
 

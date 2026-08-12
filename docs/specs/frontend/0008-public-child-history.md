@@ -34,6 +34,10 @@ child's current and historical financial information through a valid short link.
 
 - Do not require login, PIN, password, expiration, or verification code.
 - Read the random token from the route.
+- Before requesting token-scoped data on initial load, participate in the
+  application readiness check. Show the shared, non-technical loading screen
+  until the API is available without triggering administrative authentication.
+- Preserve the requested public URL while readiness is pending or retried.
 - An invalid, revoked, or replaced token must show the same generic unavailable
   page.
 - Do not reveal whether a child, guardian, or previous link exists.
@@ -107,6 +111,8 @@ the administrator's records.
 ## Acceptance Criteria
 
 - A valid link opens the child history without authentication.
+- A public history or receipt request is not sent before initial application
+  readiness succeeds.
 - Current, overdue, and paid information are clearly separated.
 - Canceled charges never appear.
 - Every paid item can open and download its receipt.

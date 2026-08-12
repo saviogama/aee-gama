@@ -135,6 +135,34 @@ describe('admin authentication', () => {
     expect(screen.getByText('admin')).toBeInTheDocument();
   });
 
+  it('preserves session restoration state and retries a temporary failure', async () => {
+    server.use(
+      http.post('*/api/auth/refresh', () =>
+        HttpResponse.json(unexpected, { status: 503 }),
+      ),
+    );
+    window.history.pushState({}, '', '/admin');
+    const user = userEvent.setup();
+    renderApplication();
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Não foi possível carregar',
+      }),
+    ).toBeInTheDocument();
+    expect(authStore.getState().status).toBe('restoring');
+
+    server.use(
+      http.post('*/api/auth/refresh', () => HttpResponse.json(session)),
+    );
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Dashboard mensal' }),
+    ).toBeInTheDocument();
+    expect(authStore.getState().status).toBe('authenticated');
+  });
+
   it('clears the session and redirects when one refresh retry fails', async () => {
     server.use(
       http.post('*/api/auth/refresh', () => HttpResponse.json(session)),

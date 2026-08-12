@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authStore } from '../store/auth-store';
+import { getResponseStatus } from '../services/auth-api';
 import { installAuthInterceptors } from '../services/auth-interceptors';
 import { restoreAdminSession } from '../services/auth-session';
 import { currentAdminQueryKey, type AuthSession } from '../types/auth';
@@ -8,6 +9,8 @@ import { currentAdminQueryKey, type AuthSession } from '../types/auth';
 export function useAuthSession() {
   const queryClient = useQueryClient();
   const [restored, setRestored] = useState(false);
+  const [restorationError, setRestorationError] = useState(false);
+  const restorationAttempt = useRef(0);
 
   const applySession = useCallback(
     (session: AuthSession) => {
@@ -22,30 +25,41 @@ export function useAuthSession() {
     queryClient.removeQueries({ queryKey: currentAdminQueryKey });
   }, [queryClient]);
 
-  useEffect(() => {
-    let active = true;
+  const retryRestoration = useCallback(() => {
+    const attempt = ++restorationAttempt.current;
     authStore.getState().setRestoring();
+    setRestored(false);
+    setRestorationError(false);
+
+    void restoreAdminSession()
+      .then((session) => {
+        if (attempt !== restorationAttempt.current) return;
+        applySession(session);
+        setRestored(true);
+      })
+      .catch((error: unknown) => {
+        if (attempt !== restorationAttempt.current) return;
+        if (getResponseStatus(error) === 401) {
+          clearSession();
+          setRestored(true);
+          return;
+        }
+        setRestorationError(true);
+      });
+  }, [applySession, clearSession]);
+
+  useEffect(() => {
     const removeInterceptors = installAuthInterceptors({
       onSession: applySession,
       onRefreshFailure: clearSession,
     });
-
-    void restoreAdminSession()
-      .then((session) => {
-        if (active) applySession(session);
-      })
-      .catch(() => {
-        if (active) clearSession();
-      })
-      .finally(() => {
-        if (active) setRestored(true);
-      });
+    retryRestoration();
 
     return () => {
-      active = false;
+      restorationAttempt.current += 1;
       removeInterceptors();
     };
-  }, [applySession, clearSession]);
+  }, [applySession, clearSession, retryRestoration]);
 
-  return { restored };
+  return { restored, restorationError, retryRestoration };
 }
