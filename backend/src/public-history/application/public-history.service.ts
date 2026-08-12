@@ -4,7 +4,7 @@ import { PublicChildResolver } from '../../children/application/public-child-res
 import { MonthlyChargeClock } from '../../monthly-charges/application/monthly-charge-clock';
 import { PublicMonthlyChargeQuery } from '../../monthly-charges/application/public-monthly-charge.query';
 import {
-  type PublicReceiptArtifact,
+  type PublicReceiptPdf,
   PublicReceiptReader,
 } from '../../receipts/application/public-receipt.reader';
 import { PublicResourceUnavailableException } from '../domain/public-history.errors';
@@ -52,13 +52,13 @@ export class PublicHistoryService {
   async downloadReceipt(
     publicToken: string,
     receiptId: string,
-  ): Promise<PublicReceiptArtifact> {
+  ): Promise<PublicReceiptPdf> {
     const child = await this.children.resolveActiveToken(publicToken);
-    const artifact = await this.receipts.downloadForChild(
+    const pdf = await this.receipts.downloadForChild(
       child?.id ?? UNAVAILABLE_CHILD_ID,
       receiptId,
     );
-    if (!child || !artifact) throw new PublicResourceUnavailableException();
-    return artifact;
+    if (!child || !pdf) throw new PublicResourceUnavailableException();
+    return pdf;
   }
 }

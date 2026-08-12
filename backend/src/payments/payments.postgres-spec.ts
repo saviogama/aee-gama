@@ -22,6 +22,8 @@ import { CreateMonthlyCharges1786248001000 } from '../database/migrations/178624
 import { CreateServicePlans1786248000000 } from '../database/migrations/1786248000000-create-service-plans';
 import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/1786334400000-extend-monthly-charges';
 import { AddPublicHistoryLookups1786507200000 } from '../database/migrations/1786507200000-add-public-history-lookups';
+import { DropReceiptArtifacts1786593600000 } from '../database/migrations/1786593600000-drop-receipt-artifacts';
+import { SimplifyReceiptIssuer1786680000000 } from '../database/migrations/1786680000000-simplify-receipt-issuer';
 import { CreatePaymentsReceipts1786420800000 } from '../database/migrations/1786420800000-create-payments-receipts';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
@@ -31,7 +33,6 @@ import { MonthlyChargeClock } from '../monthly-charges/application/monthly-charg
 import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
 import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
 import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
-import { ReceiptArtifactEntity } from '../receipts/infrastructure/receipt-artifact.entity';
 import { ReceiptEntity } from '../receipts/infrastructure/receipt.entity';
 import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
 import { PaymentEntity } from './infrastructure/payment.entity';
@@ -61,9 +62,7 @@ describe('payment confirmation with PostgreSQL', () => {
               AUTH_REFRESH_TTL_DAYS: 30,
               AUTH_COOKIE_SECURE: false,
               PUBLIC_APP_URL: 'https://public.example',
-              PROFESSIONAL_NAME: 'Dra. Beatriz Costa',
-              PROFESSIONAL_REGISTRATION: 'CRP 12345',
-              PROFESSIONAL_SIGNATURE_IMAGE_URL: null,
+              RECEIPT_ISSUER_REGISTRATION: 'CRP 12345',
             }),
           ],
         }),
@@ -99,11 +98,9 @@ describe('payment confirmation with PostgreSQL', () => {
   });
 
   beforeEach(async () => {
-    config.set('PROFESSIONAL_NAME', 'Dra. Beatriz Costa');
-    config.set('PROFESSIONAL_REGISTRATION', 'CRP 12345');
-    config.set('PROFESSIONAL_SIGNATURE_IMAGE_URL', null);
+    config.set('RECEIPT_ISSUER_REGISTRATION', 'CRP 12345');
     await database.query(
-      'TRUNCATE TABLE "receipt_artifacts", "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
+      'TRUNCATE TABLE "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
     );
   });
 
@@ -134,10 +131,7 @@ describe('payment confirmation with PostgreSQL', () => {
         childName: 'Overdue',
         guardianName: 'Guardian Overdue',
         amount: { amount: '999999999999.99', currency: 'BRL' },
-        professional: {
-          name: 'Dra. Beatriz Costa',
-          registration: 'CRP 12345',
-        },
+        issuerRegistration: 'CRP 12345',
       },
     });
     await pay(open.chargeId, TODAY).expect(201);
@@ -196,7 +190,7 @@ describe('payment confirmation with PostgreSQL', () => {
     await pay(canceled.chargeId, TODAY).expect(409);
   });
 
-  it('allows one concurrent winner and creates one payment, receipt, and artifact', async () => {
+  it('allows one concurrent winner and creates one payment and receipt snapshot', async () => {
     const charge = await createCharge('Race', '2026-08-20');
     const responses = await Promise.all([
       pay(charge.chargeId, TODAY),
@@ -205,27 +199,67 @@ describe('payment confirmation with PostgreSQL', () => {
     expect(responses.map((item) => item.status).sort()).toEqual([201, 409]);
     expect(await database.getRepository(PaymentEntity).count()).toBe(1);
     expect(await database.getRepository(ReceiptEntity).count()).toBe(1);
-    expect(await database.getRepository(ReceiptArtifactEntity).count()).toBe(1);
+    const [{ artifactTable }] = (await database.query(
+      `SELECT to_regclass('receipt_artifacts') AS "artifactTable"`,
+    )) as { artifactTable: string | null }[];
+    expect(artifactTable).toBeNull();
   });
 
-  it('rolls back the paid transition and every record when PDF/signature generation fails', async () => {
-    const charge = await createCharge('Rollback', '2026-08-20');
-    config.set(
-      'PROFESSIONAL_SIGNATURE_IMAGE_URL',
-      'http://127.0.0.1:1/signature.png',
-    );
-    await pay(charge.chargeId, TODAY).expect(500);
+  it('persists only the minimized issuer snapshot columns', async () => {
+    const charge = await createCharge('Snapshot only', '2026-08-20');
+    await pay(charge.chargeId, TODAY).expect(201);
     expect(
       await database.getRepository(MonthlyChargeEntity).findOneByOrFail({
         id: charge.chargeId,
       }),
-    ).toMatchObject({ status: 'OPEN' });
-    expect(await database.getRepository(PaymentEntity).count()).toBe(0);
-    expect(await database.getRepository(ReceiptEntity).count()).toBe(0);
-    expect(await database.getRepository(ReceiptArtifactEntity).count()).toBe(0);
+    ).toMatchObject({ status: 'PAID' });
+    expect(await database.getRepository(PaymentEntity).count()).toBe(1);
+    expect(await database.getRepository(ReceiptEntity).count()).toBe(1);
+    const columns = (await database.query(
+      `SELECT column_name AS "columnName"
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'receipts'`,
+    )) as { columnName: string }[];
+    expect(columns.map(({ columnName }) => columnName)).toEqual(
+      expect.arrayContaining(['issuer_registration']),
+    );
+    expect(columns.map(({ columnName }) => columnName)).not.toEqual(
+      expect.arrayContaining([
+        'professional_name',
+        'professional_registration',
+        'signature_image_url',
+      ]),
+    );
   });
 
-  it('serves authenticated receipt snapshots and stable hash-checked PDF bytes', async () => {
+  it('reverts and reapplies the issuer migration without losing registration', async () => {
+    const charge = await createCharge('Migration', '2026-08-20');
+    const confirmation = await pay(charge.chargeId, TODAY).expect(201);
+    const migration = new SimplifyReceiptIssuer1786680000000();
+    const queryRunner = database.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+    try {
+      await migration.down(queryRunner);
+      const [legacy] = (await queryRunner.query(
+        'SELECT "professional_registration" AS "registration" FROM "receipts" WHERE "id" = $1',
+        [confirmation.body.receipt.id],
+      )) as { registration: string | null }[];
+      expect(legacy.registration).toBe('CRP 12345');
+
+      await migration.up(queryRunner);
+      const [current] = (await queryRunner.query(
+        'SELECT "issuer_registration" AS "registration" FROM "receipts" WHERE "id" = $1',
+        [confirmation.body.receipt.id],
+      )) as { registration: string | null }[];
+      expect(current.registration).toBe('CRP 12345');
+    } finally {
+      await queryRunner.rollbackTransaction();
+      await queryRunner.release();
+    }
+  });
+
+  it('serves authenticated receipt snapshots and deterministic on-demand PDF bytes', async () => {
     const charge = await createCharge('Receipt HTTP', '2026-08-20');
     const confirmation = await pay(charge.chargeId, TODAY).expect(201);
     const receiptId = confirmation.body.receipt.id as string;
@@ -262,8 +296,7 @@ describe('payment confirmation with PostgreSQL', () => {
         'serviceDescription',
         'amount',
         'paidOn',
-        'professional',
-        'signatureImageUrl',
+        'issuerRegistration',
       ].sort(),
     );
 
@@ -284,22 +317,9 @@ describe('payment confirmation with PostgreSQL', () => {
     expect(first.body.subarray(0, 5).toString()).toBe('%PDF-');
     expect(first.body.equals(second.body)).toBe(true);
     expect(first.headers['content-length']).toBe(first.body.length.toString());
-
-    await database.query(
-      'UPDATE "receipt_artifacts" SET "pdf_bytes" = $1 WHERE "receipt_id" = $2',
-      [Buffer.from('%PDF-corrupted'), receiptId],
-    );
-    await request(app.getHttpServer())
-      .get(`/api/receipts/${receiptId}/pdf`)
-      .set('Authorization', authorization)
-      .expect(500)
-      .expect('Content-Type', /application\/problem\+json/)
-      .expect(({ body }) =>
-        expect(body).toMatchObject({ code: 'INTERNAL_SERVER_ERROR' }),
-      );
   });
 
-  it('keeps receipt snapshots immutable and generates distinct opaque identities and stable PDF artifacts', async () => {
+  it('keeps receipt snapshots immutable and generates distinct opaque identities', async () => {
     const first = await createCharge('Snapshot One', '2026-08-20', '850.00');
     const second = await createCharge('Snapshot Two', '2026-08-21', '900.00');
     const firstResult = await pay(first.chargeId, TODAY).expect(201);
@@ -325,7 +345,7 @@ describe('payment confirmation with PostgreSQL', () => {
       'UPDATE "service_plans" SET "description" = $1 WHERE "id" = $2',
       ['Changed Service', first.planId],
     );
-    config.set('PROFESSIONAL_NAME', 'Changed Professional');
+    config.set('RECEIPT_ISSUER_REGISTRATION', 'Changed Registration');
 
     await request(app.getHttpServer())
       .get(`/api/receipts/${firstResult.body.receipt.id}`)
@@ -336,7 +356,7 @@ describe('payment confirmation with PostgreSQL', () => {
           childName: 'Snapshot One',
           guardianName: 'Guardian Snapshot One',
           serviceDescription: 'AEE',
-          professional: { name: 'Dra. Beatriz Costa' },
+          issuerRegistration: 'CRP 12345',
         }),
       );
 
@@ -347,13 +367,8 @@ describe('payment confirmation with PostgreSQL', () => {
       childName: 'Snapshot One',
       guardianName: 'Guardian Snapshot One',
       serviceDescription: 'AEE',
-      professionalName: 'Dra. Beatriz Costa',
+      issuerRegistration: 'CRP 12345',
     });
-    const artifact = await database
-      .getRepository(ReceiptArtifactEntity)
-      .findOneByOrFail({ receiptId: stored.id });
-    expect(artifact.pdfBytes.subarray(0, 5).toString()).toBe('%PDF-');
-    expect(artifact.pdfSha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   async function createCharge(
@@ -411,7 +426,6 @@ const allEntities = [
   MonthlyPauseEntity,
   PaymentEntity,
   ReceiptEntity,
-  ReceiptArtifactEntity,
 ];
 
 const allMigrations = [
@@ -423,6 +437,8 @@ const allMigrations = [
   ExtendMonthlyCharges1786334400000,
   AddPublicHistoryLookups1786507200000,
   CreatePaymentsReceipts1786420800000,
+  DropReceiptArtifacts1786593600000,
+  SimplifyReceiptIssuer1786680000000,
 ];
 
 async function prepareTestDatabase(): Promise<string> {

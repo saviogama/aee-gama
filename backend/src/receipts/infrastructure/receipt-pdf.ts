@@ -1,68 +1,209 @@
-import { PDFDocument, StandardFonts, rgb, type PDFImage } from 'pdf-lib';
+import {
+  PDFDocument,
+  StandardFonts,
+  rgb,
+  type PDFFont,
+  type PDFImage,
+  type PDFPage,
+} from 'pdf-lib';
 import type { components } from '../../openapi/generated/schema';
 import type { SignatureImage } from './signature-image-loader';
+
+const PAGE_WIDTH = 595.28;
+const PAGE_HEIGHT = 841.89;
+const BODY_LEFT = 72;
+const BODY_RIGHT = 523;
+const HEADER_LEFT = 77;
+const HEADER_RIGHT = 517;
+const STATEMENT_BASELINE = 627.7;
+const SIGNATURE_Y = 355;
+const SIGNATURE_BOX_WIDTH = 248;
+const SIGNATURE_BOX_HEIGHT = 192;
+const AMOUNT_FORMATTER = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const MONTH_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
 
 export async function createReceiptPdf(
   receipt: components['schemas']['Receipt'],
   createdAt: Date,
-  signature: SignatureImage | null,
+  signature: SignatureImage,
 ): Promise<Buffer> {
   const document = await PDFDocument.create({ updateMetadata: false });
   document.setTitle(`Receipt ${receipt.receiptNumber}`);
-  document.setAuthor(receipt.professional.name);
+  document.setAuthor('AEE Gama');
   document.setCreator('AEE Gama');
   document.setProducer('AEE Gama');
   document.setCreationDate(createdAt);
   document.setModificationDate(createdAt);
-  const page = document.addPage([595.28, 841.89]);
+
+  const page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
   const font = await document.embedFont(StandardFonts.Helvetica);
-  const bold = await document.embedFont(StandardFonts.HelveticaBold);
-  const left = 56;
-  let y = 770;
-  page.drawText('RECIBO', { x: left, y, size: 20, font: bold });
-  y -= 30;
-  const rows = [
-    `Numero: ${receipt.receiptNumber}`,
-    `Profissional: ${receipt.professional.name}`,
-    ...(receipt.professional.registration
-      ? [`Registro: ${receipt.professional.registration}`]
-      : []),
-    `Crianca: ${receipt.childName}`,
-    `Responsavel: ${receipt.guardianName}`,
-    `Mes de referencia: ${receipt.referenceMonth}`,
-    `Sessoes realizadas: ${receipt.effectiveSessions}`,
-    `Servico: ${receipt.serviceDescription}`,
-    `Valor: BRL ${receipt.amount.amount}`,
-    `Data do pagamento: ${receipt.paidOn}`,
-  ];
-  for (const row of rows) {
-    page.drawText(row, { x: left, y, size: 11, font, color: rgb(0, 0, 0) });
-    y -= 22;
-  }
-  y -= 35;
-  if (signature) {
-    const image = await embedSignature(document, signature);
-    const dimensions = image.scaleToFit(180, 70);
-    page.drawImage(image, {
-      x: left,
-      y: y - dimensions.height,
-      width: dimensions.width,
-      height: dimensions.height,
-    });
-    y -= dimensions.height + 8;
-  }
-  page.drawLine({
-    start: { x: left, y },
-    end: { x: left + 220, y },
-    thickness: 0.5,
-  });
-  page.drawText(receipt.professional.name, {
-    x: left,
-    y: y - 18,
-    size: 10,
+  const identifierFont = await document.embedFont(StandardFonts.Courier);
+  const muted = rgb(0.39, 0.46, 0.57);
+
+  page.drawText('Recibo', {
+    x: HEADER_LEFT,
+    y: 736.7,
+    size: 12,
     font,
+    color: muted,
   });
+  page.drawText('AEE GAMA', {
+    x: HEADER_LEFT,
+    y: 687.5,
+    size: 22,
+    font,
+    color: rgb(0.02, 0.04, 0.1),
+  });
+
+  drawRightAlignedText(
+    page,
+    'Identificador do recibo',
+    HEADER_RIGHT,
+    736.7,
+    12,
+    font,
+    muted,
+  );
+  drawRightAlignedText(
+    page,
+    receipt.receiptNumber,
+    HEADER_RIGHT,
+    721.7,
+    9,
+    identifierFont,
+    rgb(0.18, 0.2, 0.24),
+  );
+
+  const statement = receiptPaymentStatement(receipt);
+  const textLayout = fitStatement(statement, font);
+  for (const [index, line] of textLayout.lines.entries()) {
+    page.drawText(line, {
+      x: BODY_LEFT,
+      y: STATEMENT_BASELINE - index * textLayout.lineHeight,
+      size: textLayout.size,
+      font,
+      color: rgb(0, 0, 0),
+    });
+  }
+
+  const image = await embedSignature(document, signature);
+  const dimensions = image.scaleToFit(
+    SIGNATURE_BOX_WIDTH,
+    SIGNATURE_BOX_HEIGHT,
+  );
+  page.drawImage(image, {
+    x: (PAGE_WIDTH - dimensions.width) / 2,
+    y: SIGNATURE_Y + (SIGNATURE_BOX_HEIGHT - dimensions.height) / 2,
+    width: dimensions.width,
+    height: dimensions.height,
+  });
+
   return Buffer.from(await document.save({ useObjectStreams: false }));
+}
+
+export function receiptPaymentStatement(
+  receipt: components['schemas']['Receipt'],
+): string {
+  return (
+    `Mensalidade PAGA por ${receipt.guardianName} no valor de ` +
+    `R$ ${formatAmount(receipt.amount.amount)}, na data de ` +
+    `${formatDate(receipt.paidOn)}, referente ao atendimento de ` +
+    `${formatMonth(receipt.referenceMonth)} de ${receipt.childName}.`
+  );
+}
+
+function formatAmount(amount: string): string {
+  return AMOUNT_FORMATTER.format(Number(amount));
+}
+
+function formatDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const [, year, month, day] = match;
+  return `${day}/${month}/${year}`;
+}
+
+function formatMonth(value: string): string {
+  return MONTH_FORMATTER.format(new Date(`${value}-01T00:00:00Z`));
+}
+
+function fitStatement(
+  text: string,
+  font: PDFFont,
+): { lines: string[]; size: number; lineHeight: number } {
+  for (let size = 14.5; size >= 8; size -= 0.5) {
+    const lines = wrapText(text, font, size, BODY_RIGHT - BODY_LEFT);
+    const lineHeight = size * 1.28;
+    const lastBaseline = STATEMENT_BASELINE - (lines.length - 1) * lineHeight;
+    if (lastBaseline >= SIGNATURE_Y + SIGNATURE_BOX_HEIGHT + 18) {
+      return { lines, size, lineHeight };
+    }
+  }
+  throw new Error('Receipt payment statement does not fit the PDF layout.');
+}
+
+function wrapText(
+  text: string,
+  font: PDFFont,
+  size: number,
+  maxWidth: number,
+): string[] {
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of text.split(/\s+/)) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+    if (current) lines.push(current);
+
+    if (font.widthOfTextAtSize(word, size) <= maxWidth) {
+      current = word;
+      continue;
+    }
+
+    let fragment = '';
+    for (const character of word) {
+      const next = `${fragment}${character}`;
+      if (font.widthOfTextAtSize(next, size) <= maxWidth) {
+        fragment = next;
+      } else {
+        if (fragment) lines.push(fragment);
+        fragment = character;
+      }
+    }
+    current = fragment;
+  }
+
+  if (current) lines.push(current);
+  return lines;
+}
+
+function drawRightAlignedText(
+  page: PDFPage,
+  text: string,
+  right: number,
+  y: number,
+  size: number,
+  font: PDFFont,
+  color: ReturnType<typeof rgb>,
+): void {
+  page.drawText(text, {
+    x: right - font.widthOfTextAtSize(text, size),
+    y,
+    size,
+    font,
+    color,
+  });
 }
 
 function embedSignature(

@@ -81,6 +81,9 @@ the administrator's records.
 - Open receipt details without administrative authentication.
 - Download PDFs only when the receipt belongs to the token's child.
 - Handle unavailable receipts with the same privacy-preserving behavior.
+- Identify the online receipt issuer as `AEE Gama` and do not render an online
+  signature section. Display the optional immutable issuer registration when
+  present.
 
 ### Presentation
 

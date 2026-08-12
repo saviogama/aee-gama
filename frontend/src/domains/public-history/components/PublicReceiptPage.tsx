@@ -51,11 +51,11 @@ export function PublicReceiptPage() {
               Recibo
             </p>
             <h1 className="mt-2 text-3xl font-semibold text-slate-950">
-              {data.professional.name}
+              AEE Gama
             </h1>
-            {data.professional.registration && (
+            {data.issuerRegistration && (
               <p className="mt-1 text-sm text-slate-600">
-                Registro: {data.professional.registration}
+                Registro: {data.issuerRegistration}
               </p>
             )}
           </div>
@@ -89,25 +89,6 @@ export function PublicReceiptPage() {
             label="Data do pagamento"
             value={formatDate(data.paidOn)}
           />
-        </section>
-
-        <section className="mt-8 border-t border-slate-200 pt-8">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Assinatura
-          </h2>
-          <div className="mt-4 flex min-h-24 items-end border-b border-slate-300 pb-3">
-            {data.signatureImageUrl ? (
-              <img
-                className="max-h-20 max-w-full object-contain"
-                src={data.signatureImageUrl}
-                alt={`Assinatura de ${data.professional.name}`}
-              />
-            ) : (
-              <span className="font-serif text-2xl italic text-slate-800">
-                {data.professional.name}
-              </span>
-            )}
-          </div>
         </section>
 
         <div className="receipt-actions mt-8 border-t border-slate-200 pt-6">

@@ -696,16 +696,8 @@ export interface components {
             amount: components["schemas"]["Money"];
             /** Format: date */
             paidOn: string;
-            professional: components["schemas"]["ProfessionalSnapshot"];
-            /** @description Optional signature image. When absent, render the professional name as the typed signature. */
-            signatureImageUrl?: string | null;
-        };
-        /** @description Immutable business or professional identification snapshot printed on the receipt. */
-        ProfessionalSnapshot: {
-            /** @description Immutable business or professional display name and typed signature fallback. */
-            name: string;
-            /** @description Optional immutable professional or business registration identifier. */
-            registration?: string | null;
+            /** @description Optional immutable issuer registration snapshot. The issuer display name is the fixed presentation literal AEE Gama. */
+            issuerRegistration: string | null;
         };
         ActiveServicePlanTrendPoint: {
             month: components["schemas"]["YearMonth"];
@@ -1672,7 +1664,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Receipt PDF */
+            /** @description Receipt PDF generated on demand from the immutable receipt snapshot */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1747,7 +1739,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Public receipt PDF */
+            /** @description Public receipt PDF generated on demand from the authorized immutable receipt snapshot */
             200: {
                 headers: {
                     [name: string]: unknown;

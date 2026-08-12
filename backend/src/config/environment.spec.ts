@@ -6,7 +6,6 @@ describe('backend environment', () => {
       validateEnvironment({
         DATABASE_URL: 'postgresql://user:password@localhost:5432/aee_gama',
         JWT_ACCESS_SECRET: 'a'.repeat(32),
-        PROFESSIONAL_NAME: 'Professional Name',
       }),
     ).toMatchObject({
       PORT: 8080,
@@ -24,7 +23,6 @@ describe('backend environment', () => {
         POSTGRES_HOST: '127.0.0.1',
         POSTGRES_PORT: '15432',
         JWT_ACCESS_SECRET: 'a'.repeat(32),
-        PROFESSIONAL_NAME: 'Professional Name',
       }).DATABASE_URL,
     ).toBe('postgresql://local%20user:p%40ssword@127.0.0.1:15432/aee_gama');
   });
@@ -37,7 +35,6 @@ describe('backend environment', () => {
         POSTGRES_USER: 'local',
         POSTGRES_PASSWORD: 'local',
         JWT_ACCESS_SECRET: 'a'.repeat(32),
-        PROFESSIONAL_NAME: 'Professional Name',
       }).DATABASE_URL,
     ).toBe('postgresql://remote:password@database:5432/production');
   });
@@ -68,7 +65,6 @@ describe('backend environment', () => {
   it('validates authentication configuration', () => {
     const database = {
       DATABASE_URL: 'postgresql://user:password@localhost:5432/aee_gama',
-      PROFESSIONAL_NAME: 'Professional Name',
     };
     expect(() => validateEnvironment(database)).toThrow(
       'JWT_ACCESS_SECRET must contain at least 32 characters.',
@@ -89,29 +85,17 @@ describe('backend environment', () => {
     ).toThrow('AUTH_COOKIE_SECURE must be true or false.');
   });
 
-  it('validates and normalizes professional receipt configuration', () => {
+  it('normalizes the optional receipt issuer registration', () => {
     const base = {
       DATABASE_URL: 'postgresql://user:password@localhost:5432/aee_gama',
       JWT_ACCESS_SECRET: 'a'.repeat(32),
-      PROFESSIONAL_NAME: '  Dra. Ana  ',
-      PROFESSIONAL_REGISTRATION: '  CRP 123  ',
-      PROFESSIONAL_SIGNATURE_IMAGE_URL: 'https://assets.example/signature.png',
     };
-    expect(validateEnvironment(base)).toMatchObject({
-      PROFESSIONAL_NAME: 'Dra. Ana',
-      PROFESSIONAL_REGISTRATION: 'CRP 123',
-      PROFESSIONAL_SIGNATURE_IMAGE_URL: 'https://assets.example/signature.png',
-    });
-    expect(() =>
-      validateEnvironment({ ...base, PROFESSIONAL_NAME: ' ' }),
-    ).toThrow('PROFESSIONAL_NAME must not be empty.');
-    expect(() =>
+    expect(
       validateEnvironment({
         ...base,
-        PROFESSIONAL_SIGNATURE_IMAGE_URL: 'file:///signature.png',
+        RECEIPT_ISSUER_REGISTRATION: '  CRP 123  ',
       }),
-    ).toThrow(
-      'PROFESSIONAL_SIGNATURE_IMAGE_URL must use the http or https protocol.',
-    );
+    ).toMatchObject({ RECEIPT_ISSUER_REGISTRATION: 'CRP 123' });
+    expect(validateEnvironment(base).RECEIPT_ISSUER_REGISTRATION).toBeNull();
   });
 });

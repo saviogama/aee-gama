@@ -1,6 +1,7 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import type { components } from '../../openapi/generated/schema';
-import { createReceiptPdf } from './receipt-pdf';
+import { createReceiptPdf, receiptPaymentStatement } from './receipt-pdf';
+import { SignatureImageLoader } from './signature-image-loader';
 
 describe('receipt PDF generation', () => {
   const receipt: components['schemas']['Receipt'] = {
@@ -13,32 +14,32 @@ describe('receipt PDF generation', () => {
     serviceDescription: 'AEE',
     amount: { amount: '850.00', currency: 'BRL' },
     paidOn: '2026-08-07',
-    professional: { name: 'Dra. Beatriz', registration: 'CRP 123' },
-    signatureImageUrl: null,
+    issuerRegistration: 'CRP 123',
   };
 
-  it('creates stable valid PDF bytes for the immutable snapshot', async () => {
-    const createdAt = new Date('2026-08-07T12:00:00.000Z');
-    const first = await createReceiptPdf(receipt, createdAt, null);
-    const second = await createReceiptPdf(receipt, createdAt, null);
-    expect(first.equals(second)).toBe(true);
-    expect(first.subarray(0, 5).toString()).toBe('%PDF-');
-    const loaded = await PDFDocument.load(first);
-    expect(loaded.getPageCount()).toBe(1);
+  it('formats the reference payment sentence from the immutable snapshot', () => {
+    expect(receiptPaymentStatement(receipt)).toBe(
+      'Mensalidade PAGA por Maria Souza no valor de R$ 850,00, na data de ' +
+        '07/08/2026, referente ao atendimento de julho de 2026 de Ana Souza.',
+    );
   });
 
-  it('embeds a validated signature image in the stable artifact', async () => {
-    const png = Uint8Array.from(
-      Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    );
-    const bytes = await createReceiptPdf(
-      { ...receipt, signatureImageUrl: 'https://assets.example/signature.png' },
-      new Date('2026-08-07T12:00:00.000Z'),
-      { bytes: png, kind: 'png' },
-    );
-    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  it('creates stable one-page A4 bytes with the bundled signature image', async () => {
+    const createdAt = new Date('2026-08-07T12:00:00.000Z');
+    const signature = await new SignatureImageLoader().load();
+    const first = await createReceiptPdf(receipt, createdAt, signature);
+    const second = await createReceiptPdf(receipt, createdAt, signature);
+
+    expect(first.equals(second)).toBe(true);
+    expect(first.subarray(0, 5).toString()).toBe('%PDF-');
+
+    const loaded = await PDFDocument.load(first);
+    expect(loaded.getPageCount()).toBe(1);
+    expect(loaded.getPage(0).getSize()).toEqual({
+      width: 595.28,
+      height: 841.89,
+    });
+    const resources = loaded.getPage(0).node.Resources();
+    expect(resources.has(PDFName.of('XObject'))).toBe(true);
   });
 });

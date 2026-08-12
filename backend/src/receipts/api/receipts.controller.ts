@@ -19,15 +19,15 @@ export class ReceiptsController {
     @Param('receiptId') receiptId: string,
     @Res() response: Response,
   ): Promise<void> {
-    const artifact = await this.receipts.download(receiptId);
+    const pdf = await this.receipts.download(receiptId);
     response
       .status(200)
       .set({
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${this.filename(artifact.receiptNumber)}"`,
-        'Content-Length': artifact.pdfBytes.length.toString(),
+        'Content-Disposition': `attachment; filename="${this.filename(pdf.receiptNumber)}"`,
+        'Content-Length': pdf.pdfBytes.length.toString(),
       })
-      .send(artifact.pdfBytes);
+      .send(pdf.pdfBytes);
   }
 
   private filename(receiptNumber: string): string {

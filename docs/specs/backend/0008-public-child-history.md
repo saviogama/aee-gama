@@ -54,9 +54,11 @@ not paginated in the initial scope.
 
 ## Public Receipts
 
-- Return the same immutable receipt snapshot/artifact used by authenticated
-  receipt operations after ownership authorization.
-- PDF responses use the same stable bytes and safe download headers.
+- Return the same immutable receipt snapshot used by authenticated receipt
+  operations after ownership authorization, including only the optional issuer
+  registration as issuer snapshot metadata.
+- Generate the current PDF on demand from that authorized snapshot and use the
+  same safe download headers as the authenticated endpoint.
 - Receipt IDs are opaque route values and `receiptNumber` remains the visible
   identity.
 
@@ -74,7 +76,8 @@ not paginated in the initial scope.
 - Revoked/replaced/invalid tokens and mismatched receipts are indistinguishable.
 - Canceled/contact/internal data never appears.
 - Current, overdue, and paid cardinality/order rules are deterministic.
-- Public JSON/PDF receipts require ownership and remain immutable.
+- Public JSON/PDF receipts require ownership; snapshot content remains
+  immutable while PDF presentation follows the current deployed layout.
 - Tests use distinct sensitive fixture values and cover token lifecycle,
   mismatch, ordering, empty history, privacy fields, and errors.
 

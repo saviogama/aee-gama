@@ -13,15 +13,9 @@ export type ReceiptCreationInput = {
   createdAt: Date;
 };
 
-export type CreatedReceipt = {
-  receipt: components['schemas']['Receipt'];
-  pdfBytes: Buffer;
-  pdfSha256: string;
-};
-
 export abstract class ReceiptWriter {
   abstract create(
     manager: EntityManager,
     input: ReceiptCreationInput,
-  ): Promise<CreatedReceipt>;
+  ): Promise<components['schemas']['Receipt']>;
 }

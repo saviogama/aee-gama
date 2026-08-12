@@ -1,19 +1,15 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { EntityManager } from 'typeorm';
 import type { components } from '../../openapi/generated/schema';
 import { ReceiptNotFoundException } from '../domain/receipt.errors';
 import { createReceiptPdf } from '../infrastructure/receipt-pdf';
 import { SignatureImageLoader } from '../infrastructure/signature-image-loader';
-import { ProfessionalReceiptConfig } from './professional-receipt-config';
 import { type ReceiptRecord, ReceiptRepository } from './receipt-repository';
+import { type ReceiptCreationInput, ReceiptWriter } from './receipt-writer';
 import {
-  type CreatedReceipt,
-  type ReceiptCreationInput,
-  ReceiptWriter,
-} from './receipt-writer';
-import {
-  type PublicReceiptArtifact,
+  type PublicReceiptPdf,
   PublicReceiptReader,
 } from './public-receipt.reader';
 
@@ -23,7 +19,7 @@ export class ReceiptsService
   implements PublicReceiptReader
 {
   constructor(
-    private readonly professionalConfig: ProfessionalReceiptConfig,
+    private readonly config: ConfigService,
     private readonly signatureImages: SignatureImageLoader,
     private readonly repository: ReceiptRepository,
   ) {
@@ -33,8 +29,7 @@ export class ReceiptsService
   async create(
     manager: EntityManager,
     input: ReceiptCreationInput,
-  ): Promise<CreatedReceipt> {
-    const professional = this.professionalConfig.current();
+  ): Promise<components['schemas']['Receipt']> {
     const receipt: components['schemas']['Receipt'] = {
       id: randomBytes(16).toString('base64url'),
       receiptNumber: `REC-${randomBytes(16).toString('hex').toUpperCase()}`,
@@ -45,41 +40,24 @@ export class ReceiptsService
       serviceDescription: input.serviceDescription,
       amount: { amount: input.amount, currency: 'BRL' },
       paidOn: input.paidOn,
-      professional: {
-        name: professional.name,
-        registration: professional.registration,
-      },
-      signatureImageUrl: professional.signatureImageUrl,
+      issuerRegistration:
+        this.config.get<string | null>('RECEIPT_ISSUER_REGISTRATION') ?? null,
     };
-    const signature = await this.signatureImages.load(
-      professional.signatureImageUrl,
-    );
-    const pdfBytes = await createReceiptPdf(
-      receipt,
-      input.createdAt,
-      signature,
-    );
-    const pdfSha256 = createHash('sha256').update(pdfBytes).digest('hex');
-    await this.repository.insert(
-      manager,
-      {
-        id: receipt.id,
-        paymentId: input.paymentId,
-        receiptNumber: receipt.receiptNumber,
-        childName: receipt.childName,
-        guardianName: receipt.guardianName,
-        referenceMonth: receipt.referenceMonth,
-        effectiveSessions: receipt.effectiveSessions,
-        serviceDescription: receipt.serviceDescription,
-        amount: receipt.amount.amount,
-        paidOn: receipt.paidOn,
-        professionalName: receipt.professional.name,
-        professionalRegistration: receipt.professional.registration ?? null,
-        signatureImageUrl: receipt.signatureImageUrl ?? null,
-      },
-      { pdfBytes, pdfSha256 },
-    );
-    return { receipt, pdfBytes, pdfSha256 };
+    await this.repository.insert(manager, {
+      id: receipt.id,
+      paymentId: input.paymentId,
+      receiptNumber: receipt.receiptNumber,
+      childName: receipt.childName,
+      guardianName: receipt.guardianName,
+      referenceMonth: receipt.referenceMonth,
+      effectiveSessions: receipt.effectiveSessions,
+      serviceDescription: receipt.serviceDescription,
+      amount: receipt.amount.amount,
+      paidOn: receipt.paidOn,
+      issuerRegistration: receipt.issuerRegistration,
+      createdAt: input.createdAt,
+    });
+    return receipt;
   }
 
   async get(id: string): Promise<components['schemas']['Receipt']> {
@@ -94,10 +72,9 @@ export class ReceiptsService
   }> {
     const receipt = await this.repository.findById(id);
     if (!receipt) throw new ReceiptNotFoundException();
-    const artifact = await this.verifiedArtifact(id);
     return {
       receiptNumber: receipt.receiptNumber,
-      pdfBytes: artifact.pdfBytes,
+      pdfBytes: await this.generatePdf(receipt),
     };
   }
 
@@ -112,13 +89,12 @@ export class ReceiptsService
   async downloadForChild(
     childId: string,
     receiptId: string,
-  ): Promise<PublicReceiptArtifact | null> {
+  ): Promise<PublicReceiptPdf | null> {
     const receipt = await this.repository.findByIdForChild(receiptId, childId);
     if (!receipt) return null;
-    const artifact = await this.verifiedArtifact(receiptId);
     return {
       receiptNumber: receipt.receiptNumber,
-      pdfBytes: artifact.pdfBytes,
+      pdfBytes: await this.generatePdf(receipt),
     };
   }
 
@@ -133,25 +109,16 @@ export class ReceiptsService
       serviceDescription: receipt.serviceDescription,
       amount: { amount: receipt.amount, currency: 'BRL' },
       paidOn: receipt.paidOn,
-      professional: {
-        name: receipt.professionalName,
-        registration: receipt.professionalRegistration,
-      },
-      signatureImageUrl: receipt.signatureImageUrl,
+      issuerRegistration: receipt.issuerRegistration,
     };
   }
 
-  private async verifiedArtifact(
-    receiptId: string,
-  ): Promise<{ pdfBytes: Buffer }> {
-    const artifact = await this.repository.findArtifactByReceiptId(receiptId);
-    if (!artifact) throw new Error('Receipt artifact is unavailable.');
-    const actualHash = createHash('sha256')
-      .update(artifact.pdfBytes)
-      .digest('hex');
-    if (actualHash !== artifact.pdfSha256) {
-      throw new Error('Receipt artifact integrity check failed.');
-    }
-    return { pdfBytes: artifact.pdfBytes };
+  private async generatePdf(receipt: ReceiptRecord): Promise<Buffer> {
+    const signature = await this.signatureImages.load();
+    return createReceiptPdf(
+      this.toContract(receipt),
+      receipt.createdAt,
+      signature,
+    );
   }
 }

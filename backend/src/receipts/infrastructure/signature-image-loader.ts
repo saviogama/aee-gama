@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 
 export type SignatureImage = {
@@ -7,19 +9,22 @@ export type SignatureImage = {
 
 @Injectable()
 export class SignatureImageLoader {
-  async load(url: string | null): Promise<SignatureImage | null> {
-    if (!url) return null;
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error('Professional signature image could not be loaded.');
-    }
-    const bytes = new Uint8Array(await response.arrayBuffer());
+  private image: Promise<SignatureImage> | null = null;
+
+  load(): Promise<SignatureImage> {
+    this.image ??= this.readAndValidate();
+    return this.image;
+  }
+
+  private async readAndValidate(): Promise<SignatureImage> {
+    const bytes = new Uint8Array(
+      await readFile(join(__dirname, 'assets', 'sig.png')),
+    );
     if (bytes.length === 0 || bytes.length > 5 * 1024 * 1024) {
-      throw new Error('Professional signature image has an invalid size.');
+      throw new Error('Receipt signature image has an invalid size.');
     }
     if (this.isPng(bytes)) return { bytes, kind: 'png' };
-    if (this.isJpeg(bytes)) return { bytes, kind: 'jpg' };
-    throw new Error('Professional signature image must be PNG or JPEG.');
+    throw new Error('Receipt signature image must be PNG.');
   }
 
   private isPng(bytes: Uint8Array): boolean {
@@ -33,16 +38,6 @@ export class SignatureImageLoader {
       bytes[5] === 0x0a &&
       bytes[6] === 0x1a &&
       bytes[7] === 0x0a
-    );
-  }
-
-  private isJpeg(bytes: Uint8Array): boolean {
-    return (
-      bytes.length >= 4 &&
-      bytes[0] === 0xff &&
-      bytes[1] === 0xd8 &&
-      bytes[bytes.length - 2] === 0xff &&
-      bytes[bytes.length - 1] === 0xd9
     );
   }
 }

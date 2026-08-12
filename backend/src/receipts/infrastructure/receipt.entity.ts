@@ -36,17 +36,13 @@ export class ReceiptEntity {
   serviceDescription: string;
   @Column({ type: 'numeric', precision: 14, scale: 2 }) amount: string;
   @Column({ name: 'paid_on', type: 'date' }) paidOn: string;
-  @Column({ name: 'professional_name', type: 'varchar', length: 200 })
-  professionalName: string;
   @Column({
-    name: 'professional_registration',
+    name: 'issuer_registration',
     type: 'varchar',
     length: 200,
     nullable: true,
   })
-  professionalRegistration: string | null;
-  @Column({ name: 'signature_image_url', type: 'text', nullable: true })
-  signatureImageUrl: string | null;
+  issuerRegistration: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

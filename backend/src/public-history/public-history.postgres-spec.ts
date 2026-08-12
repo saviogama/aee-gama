@@ -1,5 +1,5 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { type INestApplication, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { type INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -23,6 +23,8 @@ import { CreateServicePlans1786248000000 } from '../database/migrations/17862480
 import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/1786334400000-extend-monthly-charges';
 import { CreatePaymentsReceipts1786420800000 } from '../database/migrations/1786420800000-create-payments-receipts';
 import { AddPublicHistoryLookups1786507200000 } from '../database/migrations/1786507200000-add-public-history-lookups';
+import { DropReceiptArtifacts1786593600000 } from '../database/migrations/1786593600000-drop-receipt-artifacts';
+import { SimplifyReceiptIssuer1786680000000 } from '../database/migrations/1786680000000-simplify-receipt-issuer';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
@@ -31,7 +33,6 @@ import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-c
 import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
 import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
 import { PaymentEntity } from '../payments/infrastructure/payment.entity';
-import { ReceiptArtifactEntity } from '../receipts/infrastructure/receipt-artifact.entity';
 import { ReceiptEntity } from '../receipts/infrastructure/receipt.entity';
 import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
 import { createValidationPipe } from '../http/validation/validation.pipe';
@@ -43,7 +44,6 @@ const TODAY = '2026-08-15';
 const TOKEN_A = 'active-token-a-SECRET-MARKER';
 const TOKEN_B = 'active-token-b-SECRET-MARKER';
 const REVOKED_TOKEN = 'revoked-token-SECRET-MARKER';
-const PDF_BYTES = Buffer.from('%PDF-1.4\nPUBLIC-RECEIPT-STABLE-BYTES\n');
 
 describe('public child history with PostgreSQL', () => {
   let app: INestApplication;
@@ -62,9 +62,7 @@ describe('public child history with PostgreSQL', () => {
               AUTH_REFRESH_TTL_DAYS: 30,
               AUTH_COOKIE_SECURE: false,
               PUBLIC_APP_URL: 'https://public.example',
-              PROFESSIONAL_NAME: 'Professional',
-              PROFESSIONAL_REGISTRATION: null,
-              PROFESSIONAL_SIGNATURE_IMAGE_URL: null,
+              RECEIPT_ISSUER_REGISTRATION: null,
             }),
           ],
         }),
@@ -95,7 +93,7 @@ describe('public child history with PostgreSQL', () => {
 
   beforeEach(async () => {
     await database.query(
-      'TRUNCATE TABLE "receipt_artifacts", "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
+      'TRUNCATE TABLE "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
     );
   });
 
@@ -290,16 +288,22 @@ describe('public child history with PostgreSQL', () => {
       .expect(200);
     expect(repeated.body).toEqual(online.body);
 
-    const pdf = await request(app.getHttpServer())
+    const firstPdf = await request(app.getHttpServer())
       .get(`/api/public/${TOKEN_A}/receipts/${receipt.receiptId}/pdf`)
       .expect(200)
       .expect('Content-Type', 'application/pdf')
       .expect(
         'Content-Disposition',
         `attachment; filename="${receipt.receiptNumber}.pdf"`,
-      )
-      .expect('Content-Length', PDF_BYTES.length.toString());
-    expect(Buffer.from(pdf.body)).toEqual(PDF_BYTES);
+      );
+    const secondPdf = await request(app.getHttpServer())
+      .get(`/api/public/${TOKEN_A}/receipts/${receipt.receiptId}/pdf`)
+      .expect(200);
+    expect(Buffer.from(firstPdf.body).subarray(0, 5).toString()).toBe('%PDF-');
+    expect(Buffer.from(secondPdf.body)).toEqual(Buffer.from(firstPdf.body));
+    expect(firstPdf.headers['content-length']).toBe(
+      Buffer.from(firstPdf.body).length.toString(),
+    );
   });
 
   it('makes invalid, revoked, replaced, missing, and cross-child receipt failures byte/header/status equal', async () => {
@@ -335,33 +339,6 @@ describe('public child history with PostgreSQL', () => {
       publicReceipt(TOKEN_A, 'missing-receipt', true),
     ]);
     assertEqualProblems(pdfFailures);
-  });
-
-  it('does not include route tokens in captured logs when an unexpected artifact error becomes a generic 500', async () => {
-    const child = await seedChild('Child A', 'Guardian A', TOKEN_A);
-    const receipt = await seedPaidCharge(
-      child,
-      '2026-07',
-      '2026-08-10',
-      '2026-08-12',
-      'Owned',
-      '850.00',
-    );
-    await database.query(
-      'UPDATE "receipt_artifacts" SET "pdf_sha256" = $1 WHERE "receipt_id" = $2',
-      ['0'.repeat(64), receipt.receiptId],
-    );
-    const logSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
-    const response = await request(app.getHttpServer())
-      .get(`/api/public/${TOKEN_A}/receipts/${receipt.receiptId}/pdf`)
-      .expect(500);
-    expect(response.body).toEqual({
-      title: 'Unexpected server error',
-      status: 500,
-      code: 'INTERNAL_SERVER_ERROR',
-    });
-    expect(JSON.stringify(logSpy.mock.calls)).not.toContain(TOKEN_A);
-    logSpy.mockRestore();
   });
 
   it('uses the indexed token and child/status/due lookup paths', async () => {
@@ -516,8 +493,8 @@ describe('public child history with PostgreSQL', () => {
     );
     await database.query(
       `INSERT INTO "receipts"
-       ("id", "payment_id", "receipt_number", "child_name", "guardian_name", "reference_month", "effective_sessions", "service_description", "amount", "paid_on", "professional_name")
-       VALUES ($1, $2, $3, $4, $5, $6, 4, $7, $8, $9, 'Professional Snapshot')`,
+       ("id", "payment_id", "receipt_number", "child_name", "guardian_name", "reference_month", "effective_sessions", "service_description", "amount", "paid_on")
+       VALUES ($1, $2, $3, $4, $5, $6, 4, $7, $8, $9)`,
       [
         receiptId,
         paymentId,
@@ -528,14 +505,6 @@ describe('public child history with PostgreSQL', () => {
         description,
         amount,
         paidOn,
-      ],
-    );
-    await database.query(
-      'INSERT INTO "receipt_artifacts" ("receipt_id", "pdf_bytes", "pdf_sha256") VALUES ($1, $2, $3)',
-      [
-        receiptId,
-        PDF_BYTES,
-        createHash('sha256').update(PDF_BYTES).digest('hex'),
       ],
     );
     return { receiptId, receiptNumber };
@@ -570,7 +539,6 @@ const allEntities = [
   MonthlyPauseEntity,
   PaymentEntity,
   ReceiptEntity,
-  ReceiptArtifactEntity,
 ];
 
 const allMigrations = [
@@ -582,6 +550,8 @@ const allMigrations = [
   ExtendMonthlyCharges1786334400000,
   CreatePaymentsReceipts1786420800000,
   AddPublicHistoryLookups1786507200000,
+  DropReceiptArtifacts1786593600000,
+  SimplifyReceiptIssuer1786680000000,
 ];
 
 async function prepareTestDatabase(): Promise<string> {

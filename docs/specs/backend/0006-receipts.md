@@ -13,8 +13,8 @@ Status: Draft
 
 ## Goal
 
-Serve the immutable online receipt and the exact backend-generated PDF artifact
-for an authenticated administrator.
+Serve the immutable online receipt and generate its current PDF presentation on
+demand for an authenticated administrator.
 
 ## API Operations
 
@@ -27,23 +27,28 @@ for an authenticated administrator.
 
 - Return only the persisted receipt snapshot created with the payment.
 - Never join current child, guardian, service-plan, amount, payment, or
-  professional values to replace snapshot fields.
+  issuer-registration values to replace snapshot fields.
 - `id` is the opaque route identifier and is not the visible receipt identity.
 - `receiptNumber` is the immutable random user-visible identity.
-- `signatureImageUrl`, when present in the snapshot, takes precedence;
-  otherwise the professional name is the typed-signature fallback.
+- `issuerRegistration` is the only optional issuer snapshot field. The issuer
+  name is the fixed `AEE Gama` presentation literal; no remote-signature
+  metadata is stored or exposed.
 
-### PDF Artifact
+### On-Demand PDF
 
-- Generate and persist the PDF artifact as part of payment confirmation, or in
-  an atomic outbox workflow that prevents a successful payment from exposing a
-  receipt without a stable artifact.
-- Repeated downloads return the same receipt identity and semantic content.
-- The initial implementation stores the immutable PDF bytes and content hash in
-  PostgreSQL; it does not require object storage.
+- Generate the PDF from the persisted immutable receipt snapshot for every
+  authorized download. Never persist rendered bytes or hashes.
+- Existing and new receipts use the current deployed layout. Repeated downloads
+  within one deployed layout version are deterministic by using the persisted
+  receipt creation timestamp as PDF metadata.
+- Generated PDFs use the one-page A4 reference layout with fixed
+  `AEE GAMA` identification, the visible receipt number, a Brazilian-formatted
+  payment statement, and the versioned bundled `sig.png` centered below it.
+- Load and validate the immutable bundled signature once per application
+  process; continue rendering the PDF itself on every authorized download.
 - Return `application/pdf`, a safe `Content-Disposition` filename derived from
   `receiptNumber`, and `Content-Length` when known.
-- Do not fetch mutable remote profile data while serving or regenerating a PDF.
+- Do not fetch mutable remote profile data while generating a PDF.
 
 ### Access And Errors
 
@@ -55,20 +60,20 @@ for an authenticated administrator.
 
 ## Immutability Rules
 
-- The receipt row and artifact have no update/delete application operations.
+- The receipt row has no update/delete application operations.
 - Database permissions/application repositories expose insert/read only for
   receipt data.
-- A content hash detects accidental artifact replacement/corruption.
+- No rendered receipt representation is stored in the database.
 
 ## Acceptance Criteria
 
 - Online receipt JSON matches the OpenAPI snapshot exactly.
-- Later edits to child/guardian/plan/professional data do not change it.
-- Repeated downloads return a valid stable PDF with safe headers.
+- Later edits to child/guardian/plan/issuer configuration do not change it.
+- Repeated downloads generate a valid deterministic PDF with safe headers.
 - Route IDs/internal notes are not rendered as receipt content.
 - Authentication and not-found/error responses are contract-compliant.
-- Tests cover snapshot-only queries, typed/image signature behavior, PDF bytes
-  and hash, repeat download, authentication, and unavailable receipts.
+- Tests cover snapshot-only queries, bundled PDF signature behavior, on-demand
+  generation, repeat download, authentication, and unavailable receipts.
 
 ## Non-Goals
 

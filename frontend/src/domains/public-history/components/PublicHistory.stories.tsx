@@ -64,7 +64,7 @@ export const PublicReceipt: Story = {
   parameters: { reactRouter: { location: '/p/0013-3/receipts/receipt-003' } },
 };
 
-export const PublicReceiptWithSignatureImage: Story = {
+export const PublicReceiptWithIssuerRegistration: Story = {
   parameters: {
     reactRouter: { location: '/p/0013-3/receipts/receipt-003' },
     msw: {
@@ -80,11 +80,7 @@ export const PublicReceiptWithSignatureImage: Story = {
             serviceDescription: 'Atendimento clínico',
             amount: { amount: '900.00', currency: 'BRL' },
             paidOn: '2026-08-02',
-            professional: {
-              name: 'Clínica AEE Desenvolvimento',
-              registration: 'CREFITO-12345',
-            },
-            signatureImageUrl: 'https://aee.example/signature.png',
+            issuerRegistration: 'CREFITO-12345',
           }),
         ),
       ],

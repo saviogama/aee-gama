@@ -599,11 +599,7 @@ function receiptSnapshot(
     serviceDescription: charge.serviceDescription,
     amount: charge.totalAmount,
     paidOn,
-    professional: {
-      name: 'Clínica AEE Desenvolvimento',
-      registration: 'CREFITO-12345',
-    },
-    signatureImageUrl: null,
+    issuerRegistration: 'CREFITO-12345',
   };
 }
 

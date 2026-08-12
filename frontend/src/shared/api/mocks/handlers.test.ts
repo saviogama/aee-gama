@@ -439,10 +439,7 @@ describe('receipt network mocks', () => {
     expect(firstReceipt).toMatchObject({
       receiptNumber: 'REC-003',
       childName: 'Carla Alves',
-      professional: {
-        name: 'Clínica AEE Desenvolvimento',
-        registration: 'CREFITO-12345',
-      },
+      issuerRegistration: 'CREFITO-12345',
     });
 
     const changed = await fetch(

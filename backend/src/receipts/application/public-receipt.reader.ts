@@ -1,6 +1,6 @@
 import type { components } from '../../openapi/generated/schema';
 
-export type PublicReceiptArtifact = {
+export type PublicReceiptPdf = {
   receiptNumber: string;
   pdfBytes: Buffer;
 };
@@ -14,5 +14,5 @@ export abstract class PublicReceiptReader {
   abstract downloadForChild(
     childId: string,
     receiptId: string,
-  ): Promise<PublicReceiptArtifact | null>;
+  ): Promise<PublicReceiptPdf | null>;
 }

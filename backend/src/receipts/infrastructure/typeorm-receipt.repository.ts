@@ -2,12 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { EntityManager, Repository } from 'typeorm';
 import {
-  type ReceiptArtifactRecord,
   type ReceiptInsert,
   type ReceiptRecord,
   ReceiptRepository,
 } from '../application/receipt-repository';
-import { ReceiptArtifactEntity } from './receipt-artifact.entity';
 import { ReceiptEntity } from './receipt.entity';
 
 @Injectable()
@@ -15,23 +13,12 @@ export class TypeOrmReceiptRepository extends ReceiptRepository {
   constructor(
     @InjectRepository(ReceiptEntity)
     private readonly receipts: Repository<ReceiptEntity>,
-    @InjectRepository(ReceiptArtifactEntity)
-    private readonly artifacts: Repository<ReceiptArtifactEntity>,
   ) {
     super();
   }
 
-  async insert(
-    manager: EntityManager,
-    receipt: ReceiptInsert,
-    artifact: ReceiptArtifactRecord,
-  ): Promise<void> {
+  async insert(manager: EntityManager, receipt: ReceiptInsert): Promise<void> {
     await manager.getRepository(ReceiptEntity).insert(receipt);
-    await manager.getRepository(ReceiptArtifactEntity).insert({
-      receiptId: receipt.id,
-      pdfBytes: artifact.pdfBytes,
-      pdfSha256: artifact.pdfSha256,
-    });
   }
 
   async findById(id: string): Promise<ReceiptRecord | null> {
@@ -47,9 +34,8 @@ export class TypeOrmReceiptRepository extends ReceiptRepository {
         serviceDescription: true,
         amount: true,
         paidOn: true,
-        professionalName: true,
-        professionalRegistration: true,
-        signatureImageUrl: true,
+        issuerRegistration: true,
+        createdAt: true,
       },
     });
     if (!receipt) return null;
@@ -63,9 +49,8 @@ export class TypeOrmReceiptRepository extends ReceiptRepository {
       serviceDescription: receipt.serviceDescription,
       amount: receipt.amount,
       paidOn: receipt.paidOn,
-      professionalName: receipt.professionalName,
-      professionalRegistration: receipt.professionalRegistration,
-      signatureImageUrl: receipt.signatureImageUrl,
+      issuerRegistration: receipt.issuerRegistration,
+      createdAt: receipt.createdAt,
     };
   }
 
@@ -86,25 +71,12 @@ export class TypeOrmReceiptRepository extends ReceiptRepository {
       .addSelect('receipt.serviceDescription', 'serviceDescription')
       .addSelect('receipt.amount', 'amount')
       .addSelect('CAST(receipt.paidOn AS text)', 'paidOn')
-      .addSelect('receipt.professionalName', 'professionalName')
-      .addSelect('receipt.professionalRegistration', 'professionalRegistration')
-      .addSelect('receipt.signatureImageUrl', 'signatureImageUrl')
+      .addSelect('receipt.issuerRegistration', 'issuerRegistration')
+      .addSelect('receipt.createdAt', 'createdAt')
       .where('receipt.id = :id', { id })
       .andWhere('charge.childId = :childId', { childId })
       .andWhere("charge.status = 'PAID'")
       .getRawOne<ReceiptRecord>();
     return receipt ?? null;
-  }
-
-  async findArtifactByReceiptId(
-    receiptId: string,
-  ): Promise<ReceiptArtifactRecord | null> {
-    const artifact = await this.artifacts.findOne({
-      where: { receiptId },
-      select: { pdfBytes: true, pdfSha256: true },
-    });
-    return artifact
-      ? { pdfBytes: artifact.pdfBytes, pdfSha256: artifact.pdfSha256 }
-      : null;
   }
 }

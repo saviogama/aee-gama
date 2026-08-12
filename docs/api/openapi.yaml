@@ -744,7 +744,7 @@ paths:
         - $ref: "#/components/parameters/ReceiptId"
       responses:
         "200":
-          description: Receipt PDF
+          description: Receipt PDF generated on demand from the immutable receipt snapshot
           content:
             application/pdf:
               schema:
@@ -806,7 +806,7 @@ paths:
         - $ref: "#/components/parameters/ReceiptId"
       responses:
         "200":
-          description: Public receipt PDF
+          description: Public receipt PDF generated on demand from the authorized immutable receipt snapshot
           content:
             application/pdf:
               schema:
@@ -1457,7 +1457,7 @@ components:
             - serviceDescription
             - amount
             - paidOn
-            - professional
+            - issuerRegistration
           properties:
             childName:
               type: string
@@ -1475,31 +1475,12 @@ components:
             paidOn:
               type: string
               format: date
-            professional:
-              $ref: "#/components/schemas/ProfessionalSnapshot"
-            signatureImageUrl:
+            issuerRegistration:
               anyOf:
                 - type: string
-                  format: uri
+                  minLength: 1
                 - type: "null"
-              description: Optional signature image. When absent, render the professional name as the typed signature.
-
-    ProfessionalSnapshot:
-      type: object
-      additionalProperties: false
-      required: [name]
-      description: Immutable business or professional identification snapshot printed on the receipt.
-      properties:
-        name:
-          type: string
-          minLength: 1
-          description: Immutable business or professional display name and typed signature fallback.
-        registration:
-          anyOf:
-            - type: string
-              minLength: 1
-            - type: "null"
-          description: Optional immutable professional or business registration identifier.
+              description: Optional immutable issuer registration snapshot. The issuer display name is the fixed presentation literal AEE Gama.
 
     ActiveServicePlanTrendPoint:
       type: object

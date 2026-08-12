@@ -30,7 +30,7 @@ export class PublicHistoryController {
     @Param('receiptId') receiptId: string,
     @Res() response: Response,
   ): Promise<void> {
-    const artifact = await this.publicHistory.downloadReceipt(
+    const pdf = await this.publicHistory.downloadReceipt(
       publicToken,
       receiptId,
     );
@@ -38,10 +38,10 @@ export class PublicHistoryController {
       .status(200)
       .set({
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${this.filename(artifact.receiptNumber)}"`,
-        'Content-Length': artifact.pdfBytes.length.toString(),
+        'Content-Disposition': `attachment; filename="${this.filename(pdf.receiptNumber)}"`,
+        'Content-Length': pdf.pdfBytes.length.toString(),
       })
-      .send(artifact.pdfBytes);
+      .send(pdf.pdfBytes);
   }
 
   private filename(receiptNumber: string): string {

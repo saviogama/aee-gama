@@ -5,6 +5,16 @@ Status: Implemented
 Approval date: 2026-08-07
 Completion date: 2026-08-07
 
+Superseded in part on 2026-08-12 by
+`docs/plans/backend/0009-on-demand-receipt-pdfs.md`: authorized public receipt
+downloads now generate PDFs on demand instead of reusing stored artifacts. The
+historical completion report below describes the prior design.
+
+Superseded in part on 2026-08-12 by
+`docs/plans/backend/0010-simplify-receipt-issuer.md`: public receipts use the
+same minimized issuer contract, with optional `issuerRegistration` and no
+professional-name or signature-URL metadata.
+
 ## References
 
 - Specification: `docs/specs/backend/0008-public-child-history.md`

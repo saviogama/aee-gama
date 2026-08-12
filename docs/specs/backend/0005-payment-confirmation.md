@@ -24,8 +24,8 @@ its immutable receipt snapshot.
 
 - one payment per monthly charge, including actual payment date, exact decimal
   amount snapshot, and creation time;
-- one immutable receipt per payment, including every `Receipt` field and its
-  stable PDF artifact/identity.
+- one immutable receipt snapshot per payment, including every `Receipt` field
+  and its identity.
 
 Use unique database constraints on payment charge ownership and receipt payment
 ownership.
@@ -38,17 +38,19 @@ ownership.
 - Ignore no amount from the client: the payment always snapshots the charge's
   complete current amount.
 - In one transaction, lock the charge, recheck state, create payment, change the
-  charge to `PAID`, create the receipt snapshot/artifact, and return the exact
+  charge to `PAID`, create the receipt snapshot, and return the exact
   `PaymentConfirmation` contract.
 - Snapshot current child name, guardian name, service description, reference
-  month, effective sessions, amount, payment date, configured professional
-  name/registration, random receipt number, and configured signature image.
-- Professional identity is deployment configuration validated before payment
-  is enabled; it is copied into the receipt and later configuration changes do
-  not alter existing receipts.
+  month, effective sessions, amount, payment date, configured optional issuer
+  registration, and random receipt number.
+- Do not generate or persist a PDF during payment confirmation. PDF creation is
+  a download concern defined by Spec 0006.
+- Optional issuer registration is deployment configuration copied into the
+  receipt; later configuration changes do not alter existing receipts. Issuer
+  display name and signature are fixed presentation assets, not snapshot data.
 - The receipt route ID and visible receipt number are distinct random opaque
   values. Neither is sequential.
-- Any failure rolls back charge, payment, receipt, and PDF artifact together.
+- Any failure rolls back charge, payment, and receipt together.
 - Missing charges return `404`; paid/canceled or concurrent winners return
   `409 STATE_CONFLICT`; invalid date/consent returns `422`.
 
@@ -64,7 +66,7 @@ ownership.
 
 - Today and past payment dates succeed; future dates fail by Sao Paulo date.
 - Only the full current amount is recorded.
-- Charge, payment, receipt, and stable PDF are created atomically.
+- Charge, payment, and receipt snapshot are created atomically without PDF I/O.
 - Paid/canceled/concurrent submissions cannot duplicate payment or receipt.
 - The returned receipt is an immutable snapshot independent of later edits.
 - Tests cover validation, overdue eligibility, transaction rollback, concurrent

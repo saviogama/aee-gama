@@ -31,20 +31,12 @@ export const Complete: Story = {
             serviceDescription: 'Atendimento clínico',
             amount: { amount: '900.00', currency: 'BRL' },
             paidOn: '2026-08-02',
-            professional: {
-              name: 'Clínica AEE Desenvolvimento',
-              registration: 'CREFITO-12345',
-            },
-            signatureImageUrl: 'https://aee.example/signature.png',
+            issuerRegistration: 'CREFITO-12345',
           }),
         ),
       ],
     },
   },
-};
-
-export const SignatureImageAbsent: Story = {
-  parameters: { reactRouter: { location: '/admin/receipts/receipt-003' } },
 };
 
 export const Unavailable: Story = {

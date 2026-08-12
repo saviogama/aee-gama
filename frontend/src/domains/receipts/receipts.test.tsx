@@ -20,12 +20,12 @@ function renderApplication(path: string) {
 afterEach(() => cleanup());
 
 describe('receipt workflows', () => {
-  it('renders the immutable receipt snapshot and typed signature fallback', async () => {
+  it('renders the immutable receipt snapshot with the fixed web issuer and no signature', async () => {
     renderApplication('/admin/receipts/receipt-003');
 
     expect(
       await screen.findByRole('heading', {
-        name: 'Clínica AEE Desenvolvimento',
+        name: 'AEE Gama',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('REC-003')).toBeInTheDocument();
@@ -35,11 +35,14 @@ describe('receipt workflows', () => {
     expect(screen.getByText('R$ 900,00')).toBeInTheDocument();
     expect(screen.getByText('02/08/2026')).toBeInTheDocument();
     expect(screen.getByText('Registro: CREFITO-12345')).toBeInTheDocument();
-    expect(screen.getAllByText('Clínica AEE Desenvolvimento')).toHaveLength(2);
+    expect(
+      screen.queryByText('Clínica AEE Desenvolvimento'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Assinatura')).not.toBeInTheDocument();
     expect(screen.queryByText('receipt-003')).not.toBeInTheDocument();
   });
 
-  it('renders an optional signature image from the receipt snapshot', async () => {
+  it('does not render a signature section on the web receipt', async () => {
     server.use(
       http.get('*/api/receipts/receipt-003', () =>
         HttpResponse.json({
@@ -52,20 +55,17 @@ describe('receipt workflows', () => {
           serviceDescription: 'Atendimento clínico',
           amount: { amount: '900.00', currency: 'BRL' },
           paidOn: '2026-08-02',
-          professional: {
-            name: 'Clínica AEE Desenvolvimento',
-            registration: 'CREFITO-12345',
-          },
-          signatureImageUrl: 'https://aee.example/signature.png',
+          issuerRegistration: 'CREFITO-12345',
         }),
       ),
     );
     renderApplication('/admin/receipts/receipt-003');
 
-    const image = await screen.findByRole('img', {
-      name: 'Assinatura de Clínica AEE Desenvolvimento',
-    });
-    expect(image).toHaveAttribute('src', 'https://aee.example/signature.png');
+    expect(
+      await screen.findByRole('heading', { name: 'AEE Gama' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assinatura')).not.toBeInTheDocument();
   });
 
   it('shows a clear unavailable state', async () => {
@@ -95,7 +95,7 @@ describe('receipt workflows', () => {
     });
 
     renderApplication('/admin/receipts/receipt-003');
-    await screen.findByRole('heading', { name: 'Clínica AEE Desenvolvimento' });
+    await screen.findByRole('heading', { name: 'AEE Gama' });
     await userEvent.click(
       screen.getByRole('button', { name: 'Baixar recibo em PDF' }),
     );
@@ -122,7 +122,7 @@ describe('receipt workflows', () => {
       ),
     );
     renderApplication('/admin/receipts/receipt-003');
-    await screen.findByRole('heading', { name: 'Clínica AEE Desenvolvimento' });
+    await screen.findByRole('heading', { name: 'AEE Gama' });
     await userEvent.click(
       screen.getByRole('button', { name: 'Baixar recibo em PDF' }),
     );

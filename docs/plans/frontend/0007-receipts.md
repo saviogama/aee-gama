@@ -5,6 +5,11 @@ Status: Implemented
 Approval date: 2026-08-03
 Completion date: 2026-08-03
 
+Superseded in part on 2026-08-12 by
+`docs/plans/backend/0010-simplify-receipt-issuer.md`: receipt consumers now use
+the scalar `issuerRegistration`; `ProfessionalSnapshot` and
+`signatureImageUrl` were removed from the canonical API.
+
 ## References
 
 - Specification: `docs/specs/frontend/0007-receipts.md`

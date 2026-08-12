@@ -5,6 +5,16 @@ Status: Implemented
 Approval date: 2026-08-07
 Completion date: 2026-08-07
 
+Superseded in part on 2026-08-12 by
+`docs/plans/backend/0009-on-demand-receipt-pdfs.md`: payment confirmation no
+longer generates or persists PDF artifacts. The historical completion report
+below describes the implementation as it existed before that change.
+
+Superseded in part on 2026-08-12 by
+`docs/plans/backend/0010-simplify-receipt-issuer.md`: the receipt snapshot no
+longer stores professional name or signature URL metadata and uses only the
+optional `issuerRegistration` configured by `RECEIPT_ISSUER_REGISTRATION`.
+
 ## References
 
 - Specification: `docs/specs/backend/0005-payment-confirmation.md`

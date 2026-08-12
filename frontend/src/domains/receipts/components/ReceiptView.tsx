@@ -24,11 +24,11 @@ export function ReceiptView({
             Recibo
           </p>
           <h1 className="mt-2 text-3xl font-semibold text-slate-950">
-            {receipt.professional.name}
+            AEE Gama
           </h1>
-          {receipt.professional.registration && (
+          {receipt.issuerRegistration && (
             <p className="mt-1 text-sm text-slate-600">
-              Registro: {receipt.professional.registration}
+              Registro: {receipt.issuerRegistration}
             </p>
           )}
         </div>
@@ -62,25 +62,6 @@ export function ReceiptView({
           label="Data do pagamento"
           value={formatDate(receipt.paidOn)}
         />
-      </section>
-
-      <section className="mt-8 border-t border-slate-200 pt-8">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-          Assinatura
-        </h2>
-        <div className="mt-4 flex min-h-24 items-end border-b border-slate-300 pb-3">
-          {receipt.signatureImageUrl ? (
-            <img
-              className="max-h-20 max-w-full object-contain"
-              src={receipt.signatureImageUrl}
-              alt={`Assinatura de ${receipt.professional.name}`}
-            />
-          ) : (
-            <span className="font-serif text-2xl italic text-slate-800">
-              {receipt.professional.name}
-            </span>
-          )}
-        </div>
       </section>
 
       <div className="receipt-actions mt-8 border-t border-slate-200 pt-6">

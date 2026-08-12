@@ -65,10 +65,10 @@ export class PaymentsService {
             charge,
             input.paidOn,
             paymentContract,
-            receipt.receipt,
+            receipt,
           ),
           payment: paymentContract,
-          receipt: receipt.receipt,
+          receipt,
         };
       });
     } catch (error) {

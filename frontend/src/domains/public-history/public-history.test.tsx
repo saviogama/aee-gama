@@ -120,11 +120,15 @@ describe('public child history workflows', () => {
     renderApplication('/p/0013-3/receipts/receipt-003');
     expect(
       await screen.findByRole('heading', {
-        name: 'Clínica AEE Desenvolvimento',
+        name: 'AEE Gama',
       }),
     ).toBeInTheDocument();
     expect(screen.getByText('REC-003')).toBeInTheDocument();
     expect(screen.getByText('Carla Alves')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Clínica AEE Desenvolvimento'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Assinatura')).not.toBeInTheDocument();
     expect(screen.queryByText('receipt-003')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Baixar PDF' }));
@@ -137,7 +141,7 @@ describe('public child history workflows', () => {
     click.mockRestore();
   });
 
-  it('renders the optional receipt signature image when present', async () => {
+  it('does not render a signature section on the web receipt', async () => {
     server.use(
       http.get('*/api/public/0013-3/receipts/receipt-003', () =>
         HttpResponse.json({
@@ -150,21 +154,17 @@ describe('public child history workflows', () => {
           serviceDescription: 'Atendimento clínico',
           amount: { amount: '900.00', currency: 'BRL' },
           paidOn: '2026-08-02',
-          professional: {
-            name: 'Clínica AEE Desenvolvimento',
-            registration: 'CREFITO-12345',
-          },
-          signatureImageUrl: 'https://aee.example/signature.png',
+          issuerRegistration: 'CREFITO-12345',
         }),
       ),
     );
     renderApplication('/p/0013-3/receipts/receipt-003');
 
     expect(
-      await screen.findByRole('img', {
-        name: 'Assinatura de Clínica AEE Desenvolvimento',
-      }),
-    ).toHaveAttribute('src', 'https://aee.example/signature.png');
+      await screen.findByRole('heading', { name: 'AEE Gama' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByText('Assinatura')).not.toBeInTheDocument();
   });
 
   it('uses the same unavailable state for invalid, revoked, and mismatched receipt access', async () => {

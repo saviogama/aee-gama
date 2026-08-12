@@ -33,7 +33,7 @@ confirmed payments.
 
 Display the immutable receipt snapshot:
 
-- business or professional identification;
+- fixed issuer identification as `AEE Gama`;
 - child name;
 - guardian name;
 - reference month;
@@ -42,10 +42,12 @@ Display the immutable receipt snapshot:
 - amount;
 - payment date;
 - random receipt identifier;
-- signature or signature image.
+
+The online receipt does not render a signature section. The downloaded
+backend-generated PDF uses the approved bundled signature instead.
 
 The receipt must not read current editable child, guardian, service-plan, or
-professional data as a replacement for its snapshot.
+issuer-registration data as a replacement for its snapshot.
 
 ### PDF
 
@@ -63,7 +65,7 @@ professional data as a replacement for its snapshot.
 ## Mock Scenarios
 
 - complete receipt;
-- receipt with optional signature image absent;
+- receipt with and without optional issuer registration;
 - PDF download success;
 - PDF download failure;
 - unavailable receipt.
@@ -71,7 +73,8 @@ professional data as a replacement for its snapshot.
 ## Acceptance Criteria
 
 - Paid monthly charges link to their receipt.
-- The online receipt contains all required snapshot fields.
+- The online receipt contains all required payment snapshot fields, identifies
+  the issuer as `AEE Gama`, and contains no signature section.
 - Current profile edits do not appear as changes to the receipt.
 - Repeated PDF downloads preserve the same receipt identity.
 - Loading, unavailable, and download-error states are clear.
