@@ -3,6 +3,7 @@ import {
   handleScheduled,
   runScheduledJob,
   type SchedulerEnvironment,
+  withAbortTimeout,
 } from './index';
 
 const environment: SchedulerEnvironment = {
@@ -14,7 +15,12 @@ function dependencies(fetchMock: typeof fetch) {
   return {
     fetch: fetchMock,
     sleep: vi.fn(async () => undefined),
-    timeoutSignal: vi.fn(() => new AbortController().signal),
+    withTimeout: vi.fn(
+      async (
+        _milliseconds: number,
+        operation: (signal: AbortSignal) => Promise<Response>,
+      ) => operation(new AbortController().signal),
+    ),
   };
 }
 
@@ -30,6 +36,7 @@ describe('Cloudflare scheduled materialization', () => {
       ended: 1,
     });
     const [target, init] = fetchMock.mock.calls[0]!;
+    expect(typeof target).toBe('string');
     expect(String(target)).toBe(
       'https://backend.example/api/internal/jobs/materialize-service-plans',
     );
@@ -38,7 +45,33 @@ describe('Cloudflare scheduled materialization', () => {
       environment.CRON_SECRET,
     );
     expect(String(target)).not.toContain(environment.CRON_SECRET);
-    expect(deps.timeoutSignal).toHaveBeenCalledWith(120_000);
+    expect(deps.withTimeout).toHaveBeenCalledWith(
+      120_000,
+      expect.any(Function),
+    );
+  });
+
+  it('aborts an operation after its timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      const operation = vi.fn(
+        (signal: AbortSignal) =>
+          new Promise<Response>((_resolve, reject) => {
+            signal.addEventListener('abort', () =>
+              reject(new Error('request aborted')),
+            );
+          }),
+      );
+
+      const result = withAbortTimeout(120_000, operation);
+      const expectation = expect(result).rejects.toThrow('request aborted');
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      await expectation;
+      expect(operation.mock.calls[0]![0].aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([408, 425, 429, 502, 503, 504])(

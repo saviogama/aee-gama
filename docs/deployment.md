@@ -148,9 +148,14 @@ The committed trigger is `15 6 * * *` (06:15 UTC daily). To exercise the
 scheduled handler locally, provide local variables through an ignored Wrangler
 development file, run `npx wrangler dev --test-scheduled`, and request the
 generated `/__scheduled` endpoint. Do not put the cron secret in the URL or
-shell history. After deployment, manually invoke the scheduled trigger from
-Cloudflare and confirm a `materialization_completed` log without secret or
-response-body data.
+shell history.
+
+To validate the deployed trigger without waiting for the daily schedule,
+temporarily change the cron to `* * * * *`, deploy, and run
+`npx wrangler tail --format pretty`. Confirm a `materialization_completed` log,
+then immediately restore `15 6 * * *` and deploy again. Never commit or leave
+the per-minute trigger deployed. Logs must not contain secrets or response-body
+data.
 
 ## Post-deployment Smoke Tests
 
@@ -167,8 +172,10 @@ Run these checks through the public Pages origin unless noted otherwise:
    contents.
 7. Confirm `/api/internal/jobs/materialize-service-plans` through Pages returns
    `404` without invoking the backend.
-8. Trigger the Worker manually, confirm a successful log, then verify that a
-   repeated trigger does not duplicate monthly charges or plan-end decisions.
+8. Exercise the Worker with the temporary per-minute trigger documented above,
+   confirm a successful log, restore the daily trigger, then verify that a
+   repeated invocation does not duplicate monthly charges or plan-end
+   decisions.
 9. Confirm Render serves `/api/openapi.yaml` and `/swagger` from the deployed
    repository layout.
 

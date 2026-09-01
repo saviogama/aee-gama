@@ -8,7 +8,10 @@ export type MaterializationResult = { created: number; ended: number };
 type SchedulerDependencies = {
   fetch: typeof fetch;
   sleep: (milliseconds: number) => Promise<void>;
-  timeoutSignal: (milliseconds: number) => AbortSignal;
+  withTimeout: (
+    milliseconds: number,
+    operation: (signal: AbortSignal) => Promise<Response>,
+  ) => Promise<Response>;
 };
 
 const ENDPOINT = '/api/internal/jobs/materialize-service-plans';
@@ -17,11 +20,24 @@ const RETRY_DELAYS_MS = [5_000, 15_000];
 const REQUEST_TIMEOUT_MS = 120_000;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+export async function withAbortTimeout<T>(
+  milliseconds: number,
+  operation: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), milliseconds);
+  try {
+    return await operation(controller.signal);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 const defaults: SchedulerDependencies = {
-  fetch,
+  fetch: (...arguments_) => fetch(...arguments_),
   sleep: (milliseconds) =>
     new Promise((resolve) => setTimeout(resolve, milliseconds)),
-  timeoutSignal: (milliseconds) => AbortSignal.timeout(milliseconds),
+  withTimeout: withAbortTimeout,
 };
 
 function backendOrigin(value: string): URL {
@@ -73,14 +89,18 @@ export async function runScheduledJob(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     let response: Response;
     try {
-      response = await dependencies.fetch(target, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'X-Cron-Secret': secret,
-        },
-        signal: dependencies.timeoutSignal(REQUEST_TIMEOUT_MS),
-      });
+      response = await dependencies.withTimeout(
+        REQUEST_TIMEOUT_MS,
+        async (signal) =>
+          dependencies.fetch(target.toString(), {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'X-Cron-Secret': secret,
+            },
+            signal,
+          }),
+      );
     } catch {
       if (attempt === 2) throw new Error('Scheduled request failed');
       await dependencies.sleep(RETRY_DELAYS_MS[attempt]!);
