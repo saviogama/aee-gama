@@ -1,5 +1,5 @@
 import type { ChildAvailabilityQuery } from '../../children/application/children.ports';
-import type { ServicePlanEntity } from '../infrastructure/service-plan.entity';
+import type { MonthlyChargeClock } from '../../monthly-charges/application/monthly-charge-clock';
 import type { ServicePlansRepository } from '../infrastructure/service-plans.repository';
 import { ServicePlansService } from './service-plans.service';
 
@@ -8,13 +8,12 @@ describe('ServicePlansService lifecycle', () => {
     id: '00000000-0000-4000-8000-000000000010',
     childId: '00000000-0000-4000-8000-000000000020',
     description: 'AEE',
-    startDate: '2026-01-31',
-    endDate: '2026-02-28',
-    dueDay: 31,
-    plannedSessions: 4,
-    defaultMonthlyAmount: '850.00',
+    startDate: '2026-09-01',
+    endDate: '2026-09-30',
+    totalAmount: '850.00',
+    sessionDates: ['2026-09-01'],
     status: 'ACTIVE',
-  } as ServicePlanEntity;
+  } as const;
 
   it.each([
     ['update', () => serviceWith('conflict').update(active.id, updateInput())],
@@ -27,13 +26,13 @@ describe('ServicePlansService lifecycle', () => {
     });
   });
 
-  it('rejects an end month before the immutable start month', async () => {
-    const repository = {
-      findById: jest.fn().mockResolvedValue(active),
-    } as unknown as ServicePlansRepository;
-    const service = new ServicePlansService(repository, availableChildren());
+  it('rejects session dates outside the immutable plan interval', async () => {
+    const service = serviceWith('conflict');
     await expect(
-      service.update(active.id, { ...updateInput(), endMonth: '2025-12' }),
+      service.update(active.id, {
+        ...updateInput(),
+        sessionDates: ['2026-10-01'],
+      }),
     ).rejects.toMatchObject({ status: 422 });
   });
 
@@ -43,21 +42,20 @@ describe('ServicePlansService lifecycle', () => {
       updateActive: jest.fn().mockResolvedValue(result),
       transition: jest.fn().mockResolvedValue(result),
     } as unknown as ServicePlansRepository;
-    return new ServicePlansService(repository, availableChildren());
-  }
-
-  function availableChildren(): ChildAvailabilityQuery {
-    return {
-      findAvailability: jest.fn().mockResolvedValue('available'),
-    } as ChildAvailabilityQuery;
+    return new ServicePlansService(
+      repository,
+      {
+        findAvailability: jest.fn().mockResolvedValue('available'),
+      } as ChildAvailabilityQuery,
+      { today: () => '2026-09-15' } as MonthlyChargeClock,
+    );
   }
 
   function updateInput() {
     return {
       description: 'Updated',
-      endMonth: '2026-03',
-      plannedSessions: 5,
-      defaultMonthlyAmount: { amount: '900.00', currency: 'BRL' as const },
+      totalAmount: { amount: '900.00', currency: 'BRL' as const },
+      sessionDates: ['2026-09-15'],
     };
   }
 });

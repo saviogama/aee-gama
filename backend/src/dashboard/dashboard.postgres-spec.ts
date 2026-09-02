@@ -25,14 +25,13 @@ import { AddPublicHistoryLookups1786507200000 } from '../database/migrations/178
 import { CreatePaymentsReceipts1786420800000 } from '../database/migrations/1786420800000-create-payments-receipts';
 import { DropReceiptArtifacts1786593600000 } from '../database/migrations/1786593600000-drop-receipt-artifacts';
 import { SimplifyReceiptIssuer1786680000000 } from '../database/migrations/1786680000000-simplify-receipt-issuer';
+import { CalendarMonthServicePlans1788249600000 } from '../database/migrations/1788249600000-calendar-month-service-plans';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
 import { createValidationPipe } from '../http/validation/validation.pipe';
 import { MonthlyChargeClock } from '../monthly-charges/application/monthly-charge-clock';
 import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
-import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
-import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
 import { PaymentEntity } from '../payments/infrastructure/payment.entity';
 import { ReceiptEntity } from '../receipts/infrastructure/receipt.entity';
 import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
@@ -96,7 +95,7 @@ describe('admin dashboard with PostgreSQL', () => {
 
   beforeEach(async () => {
     await database.query(
-      'TRUNCATE TABLE "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
+      'TRUNCATE TABLE "receipts", "payments", "monthly_charges", "service_plan_sessions", "service_plans", "public_links", "guardians", "children" CASCADE',
     );
   });
 
@@ -172,7 +171,7 @@ describe('admin dashboard with PostgreSQL', () => {
       .expect(({ body }) =>
         expect(body).toEqual({
           month: '2026-08',
-          activeServicePlans: 6,
+          activeServicePlans: 5,
           activeServicePlansTrend: [
             { month: '2025-09', count: 0 },
             { month: '2025-10', count: 0 },
@@ -185,14 +184,13 @@ describe('admin dashboard with PostgreSQL', () => {
             { month: '2026-05', count: 0 },
             { month: '2026-06', count: 0 },
             { month: '2026-07', count: 2 },
-            { month: '2026-08', count: 6 },
+            { month: '2026-08', count: 5 },
           ],
           expectedRevenue: { amount: '200.50', currency: 'BRL' },
           receivedRevenue: { amount: '100.10', currency: 'BRL' },
           openCharges: 2,
           overdueCharges: 1,
           paidChargesForMonth: 1,
-          pendingMonthlyConfirmations: 2,
         }),
       );
 
@@ -201,27 +199,26 @@ describe('admin dashboard with PostgreSQL', () => {
       .expect(({ body }) =>
         expect(body).toEqual({
           month: '2030-01',
-          activeServicePlans: 3,
+          activeServicePlans: 0,
           activeServicePlansTrend: [
-            { month: '2029-02', count: 3 },
-            { month: '2029-03', count: 3 },
-            { month: '2029-04', count: 3 },
-            { month: '2029-05', count: 3 },
-            { month: '2029-06', count: 3 },
-            { month: '2029-07', count: 3 },
-            { month: '2029-08', count: 3 },
-            { month: '2029-09', count: 3 },
-            { month: '2029-10', count: 3 },
-            { month: '2029-11', count: 3 },
-            { month: '2029-12', count: 3 },
-            { month: '2030-01', count: 3 },
+            { month: '2029-02', count: 0 },
+            { month: '2029-03', count: 0 },
+            { month: '2029-04', count: 0 },
+            { month: '2029-05', count: 0 },
+            { month: '2029-06', count: 0 },
+            { month: '2029-07', count: 0 },
+            { month: '2029-08', count: 0 },
+            { month: '2029-09', count: 0 },
+            { month: '2029-10', count: 0 },
+            { month: '2029-11', count: 0 },
+            { month: '2029-12', count: 0 },
+            { month: '2030-01', count: 0 },
           ],
           expectedRevenue: { amount: '0.00', currency: 'BRL' },
           receivedRevenue: { amount: '0.00', currency: 'BRL' },
           openCharges: 0,
           overdueCharges: 0,
           paidChargesForMonth: 0,
-          pendingMonthlyConfirmations: 3,
         }),
       );
   });
@@ -366,10 +363,8 @@ describe('admin dashboard with PostgreSQL', () => {
       childId: child.id,
       description: 'AEE',
       startDate: input.startDate,
-      endDate: input.endDate ?? null,
-      dueDay: Number(input.startDate.slice(8, 10)),
-      plannedSessions: 4,
-      defaultMonthlyAmount: '850.00',
+      endDate: input.endDate ?? `${input.startDate.slice(0, 7)}-28`,
+      totalAmount: '850.00',
       status: input.status ?? 'ACTIVE',
       canceledAt: input.canceledAt ?? null,
       endedAt: input.endedAt ?? null,
@@ -386,17 +381,11 @@ describe('admin dashboard with PostgreSQL', () => {
       status?: 'OPEN' | 'PAID' | 'CANCELED';
     },
   ): Promise<MonthlyChargeEntity> {
-    const decision = await database.getRepository(MonthlyDecisionEntity).save({
-      servicePlanId: plan.id,
-      referenceMonth: input.referenceMonth,
-    });
     return database.getRepository(MonthlyChargeEntity).save({
-      decisionId: decision.id,
       servicePlanId: plan.id,
       childId: plan.childId,
       referenceMonth: input.referenceMonth,
       serviceDescription: plan.description,
-      plannedSessions: 4,
       effectiveSessions: 4,
       totalAmount: input.amount,
       dueDate: input.dueDate,
@@ -436,9 +425,7 @@ const allEntities = [
   GuardianEntity,
   PublicLinkEntity,
   ServicePlanEntity,
-  MonthlyDecisionEntity,
   MonthlyChargeEntity,
-  MonthlyPauseEntity,
   PaymentEntity,
   ReceiptEntity,
 ];
@@ -454,6 +441,7 @@ const allMigrations = [
   CreatePaymentsReceipts1786420800000,
   DropReceiptArtifacts1786593600000,
   SimplifyReceiptIssuer1786680000000,
+  CalendarMonthServicePlans1788249600000,
 ];
 
 async function prepareTestDatabase(): Promise<string> {

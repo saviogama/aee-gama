@@ -14,11 +14,6 @@ const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 const booleanValue = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
 
-export class PendingMonthlyConfirmationQueryDto {
-  @Matches(monthPattern)
-  month: string;
-}
-
 export class ListMonthlyChargesQueryDto {
   @IsOptional()
   @Type(() => Number)

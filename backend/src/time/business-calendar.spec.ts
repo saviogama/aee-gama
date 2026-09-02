@@ -3,8 +3,8 @@ import {
   businessDate,
   businessMonth,
   dueDate,
-  endDate,
   isCalendarDate,
+  lastDayOfMonth,
   nextMonth,
 } from './business-calendar';
 
@@ -20,9 +20,10 @@ describe('business calendar', () => {
     expect(anchoredDate(month, anchor)).toBe(expected);
   });
 
-  it('derives anchored end and next-month due dates without UTC conversion', () => {
-    expect(endDate('2026-01-31', '2026-02')).toBe('2026-02-28');
-    expect(dueDate('2028-01', 31)).toBe('2028-02-29');
+  it('derives calendar-month end and fixed next-month due dates without UTC conversion', () => {
+    expect(lastDayOfMonth('2026-02-01')).toBe('2026-02-28');
+    expect(lastDayOfMonth('2028-02')).toBe('2028-02-29');
+    expect(dueDate('2028-01')).toBe('2028-02-03');
     expect(nextMonth('2026-12')).toBe('2027-01');
     expect(businessMonth(new Date('2026-09-01T01:30:00Z'))).toBe('2026-08');
     expect(businessDate(new Date('2026-09-01T01:30:00Z'))).toBe('2026-08-31');

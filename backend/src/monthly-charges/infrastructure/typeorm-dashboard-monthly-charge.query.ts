@@ -10,7 +10,6 @@ type MetricsRow = {
   openCharges: string;
   overdueCharges: string;
   paidChargesForMonth: string;
-  decidedMonthlyConfirmations: string;
 };
 
 @Injectable()
@@ -32,14 +31,9 @@ export class TypeormDashboardMonthlyChargeQuery extends DashboardMonthlyChargeQu
            count(*) FILTER (WHERE "status" = 'PAID')::text AS "paidChargesForMonth"
          FROM "monthly_charges"
          WHERE "reference_month" = $1
-       ), decision_metrics AS (
-         SELECT count(*)::text AS "decidedMonthlyConfirmations"
-         FROM "monthly_service_decisions"
-         WHERE "reference_month" = $1
-           AND "service_plan_id" = ANY($3::uuid[])
        )
-       SELECT * FROM charge_metrics CROSS JOIN decision_metrics`,
-      [input.referenceMonth, input.today, input.pendingEligiblePlanIds],
+       SELECT * FROM charge_metrics`,
+      [input.referenceMonth, input.today],
     )) as MetricsRow[];
     const row = rows[0];
     return {
@@ -47,9 +41,6 @@ export class TypeormDashboardMonthlyChargeQuery extends DashboardMonthlyChargeQu
       openCharges: Number(row?.openCharges ?? 0),
       overdueCharges: Number(row?.overdueCharges ?? 0),
       paidChargesForMonth: Number(row?.paidChargesForMonth ?? 0),
-      decidedMonthlyConfirmations: Number(
-        row?.decidedMonthlyConfirmations ?? 0,
-      ),
     };
   }
 }

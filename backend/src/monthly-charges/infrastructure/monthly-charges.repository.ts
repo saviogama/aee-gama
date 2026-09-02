@@ -5,16 +5,12 @@ import {
   type EntityManager,
   type SelectQueryBuilder,
 } from 'typeorm';
-import { MonthlyDecisionPlanQuery } from '../../service-plans/application/monthly-decision-plan.query';
-import { dueDate } from '../../time/business-calendar';
 import {
   MonthlyChargePaymentWriter,
   type PaymentChargeSnapshot,
 } from '../application/monthly-charge-payment-writer';
 import type { ChargeListInput } from '../application/monthly-charge-query';
 import { MonthlyChargeEntity } from './monthly-charge.entity';
-import { MonthlyDecisionEntity } from './monthly-decision.entity';
-import { MonthlyPauseEntity } from './monthly-pause.entity';
 
 export type ChargeProjection = {
   id: string;
@@ -26,7 +22,6 @@ export type ChargeProjection = {
   status: 'OPEN' | 'PAID' | 'CANCELED';
   servicePlanId: string;
   serviceDescription: string;
-  plannedSessions: number;
   effectiveSessions: number;
   paymentId: string | null;
   paymentPaidOn: string | null;
@@ -36,22 +31,9 @@ export type ChargeProjection = {
   receiptNumber: string | null;
 };
 
-type HistorySuggestion = {
-  servicePlanId: string;
-  referenceMonth: string;
-  effectiveSessions: number;
-  totalAmount: string;
-};
-
-type DecisionResult =
-  { kind: 'created'; id: string } | { kind: 'missing' | 'ineligible' };
-
 @Injectable()
 export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
-  constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly plans: MonthlyDecisionPlanQuery,
-  ) {
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {
     super();
   }
 
@@ -73,7 +55,6 @@ export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
          to_char(charge."due_date", 'YYYY-MM-DD') AS "dueDate",
          charge."service_plan_id" AS "servicePlanId",
          charge."service_description" AS "serviceDescription",
-         charge."planned_sessions" AS "plannedSessions",
          charge."effective_sessions" AS "effectiveSessions"
        FROM "monthly_charges" charge
        INNER JOIN "children" child ON child."id" = charge."child_id"
@@ -81,10 +62,9 @@ export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
        WHERE charge."id" = $1`,
       [id],
     )) as PaymentChargeSnapshot[];
-    const snapshot = rows[0];
+    const snapshot = rows[0]!;
     return {
       ...snapshot,
-      plannedSessions: Number(snapshot.plannedSessions),
       effectiveSessions: Number(snapshot.effectiveSessions),
     };
   }
@@ -93,112 +73,6 @@ export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
     await manager
       .getRepository(MonthlyChargeEntity)
       .update({ id }, { status: 'PAID' });
-  }
-
-  async decisionState(
-    servicePlanIds: string[],
-    month: string,
-  ): Promise<{
-    decided: Set<string>;
-    suggestions: Map<string, HistorySuggestion>;
-  }> {
-    if (servicePlanIds.length === 0) {
-      return { decided: new Set(), suggestions: new Map() };
-    }
-    const decisions = (await this.dataSource.query(
-      `SELECT "service_plan_id" AS "servicePlanId"
-       FROM "monthly_service_decisions"
-       WHERE "reference_month" = $1 AND "service_plan_id" = ANY($2::uuid[])`,
-      [month, servicePlanIds],
-    )) as { servicePlanId: string }[];
-    const history = (await this.dataSource.query(
-      `SELECT DISTINCT ON ("service_plan_id")
-         "service_plan_id" AS "servicePlanId",
-         "reference_month" AS "referenceMonth",
-         "effective_sessions" AS "effectiveSessions",
-         "total_amount" AS "totalAmount"
-       FROM "monthly_charges"
-       WHERE "service_plan_id" = ANY($1::uuid[])
-         AND "reference_month" < $2
-         AND "status" <> 'CANCELED'
-       ORDER BY "service_plan_id", "reference_month" DESC`,
-      [servicePlanIds, month],
-    )) as HistorySuggestion[];
-    return {
-      decided: new Set(decisions.map((row) => row.servicePlanId)),
-      suggestions: new Map(
-        history.map((row) => [
-          row.servicePlanId,
-          { ...row, effectiveSessions: Number(row.effectiveSessions) },
-        ]),
-      ),
-    };
-  }
-
-  confirm(
-    servicePlanId: string,
-    input: {
-      referenceMonth: string;
-      effectiveSessions: number;
-      totalAmount: string;
-    },
-  ): Promise<DecisionResult> {
-    return this.dataSource.transaction(async (manager) => {
-      const plan = await this.plans.lockEligibleOpenEnded(
-        manager,
-        servicePlanId,
-        input.referenceMonth,
-      );
-      if (plan === 'missing' || plan === 'ineligible') return { kind: plan };
-      const decisionId = await this.insertDecision(
-        manager,
-        servicePlanId,
-        input.referenceMonth,
-      );
-      const charge = await manager.getRepository(MonthlyChargeEntity).save({
-        decisionId,
-        servicePlanId,
-        childId: plan.childId,
-        referenceMonth: input.referenceMonth,
-        serviceDescription: plan.description,
-        plannedSessions: plan.plannedSessions,
-        effectiveSessions: input.effectiveSessions,
-        totalAmount: input.totalAmount,
-        dueDate: dueDate(input.referenceMonth, plan.dueDay),
-        status: 'OPEN',
-      });
-      return { kind: 'created', id: charge.id };
-    });
-  }
-
-  pause(
-    servicePlanId: string,
-    input: { referenceMonth: string; reason: string | null },
-  ): Promise<DecisionResult> {
-    return this.dataSource.transaction(async (manager) => {
-      const plan = await this.plans.lockEligibleOpenEnded(
-        manager,
-        servicePlanId,
-        input.referenceMonth,
-      );
-      if (plan === 'missing' || plan === 'ineligible') return { kind: plan };
-      const decisionId = await this.insertDecision(
-        manager,
-        servicePlanId,
-        input.referenceMonth,
-      );
-      const pause = await manager.getRepository(MonthlyPauseEntity).save({
-        decisionId,
-        servicePlanId,
-        referenceMonth: input.referenceMonth,
-        reason: input.reason,
-      });
-      return { kind: 'created', id: pause.id };
-    });
-  }
-
-  findPause(id: string): Promise<MonthlyPauseEntity | null> {
-    return this.dataSource.getRepository(MonthlyPauseEntity).findOneBy({ id });
   }
 
   async list(
@@ -237,23 +111,6 @@ export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
     return row ? this.normalize(row) : null;
   }
 
-  updateOpen(
-    id: string,
-    input: { effectiveSessions?: number; totalAmount?: string },
-  ): Promise<'missing' | 'conflict' | 'updated'> {
-    return this.dataSource.transaction(async (manager) => {
-      const charge = await this.lockCharge(manager, id);
-      if (!charge) return 'missing';
-      if (charge.status !== 'OPEN') return 'conflict';
-      if (input.effectiveSessions !== undefined)
-        charge.effectiveSessions = input.effectiveSessions;
-      if (input.totalAmount !== undefined)
-        charge.totalAmount = input.totalAmount;
-      await manager.getRepository(MonthlyChargeEntity).save(charge);
-      return 'updated';
-    });
-  }
-
   cancelOpen(id: string): Promise<'missing' | 'conflict' | 'updated'> {
     return this.dataSource.transaction(async (manager) => {
       const charge = await this.lockCharge(manager, id);
@@ -271,21 +128,6 @@ export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
         .getRepository(MonthlyChargeEntity)
         .count({ where: { childId } })) > 0
     );
-  }
-
-  private async insertDecision(
-    manager: EntityManager,
-    servicePlanId: string,
-    referenceMonth: string,
-  ): Promise<string> {
-    const inserted = await manager
-      .createQueryBuilder()
-      .insert()
-      .into(MonthlyDecisionEntity)
-      .values({ servicePlanId, referenceMonth })
-      .returning('id')
-      .execute();
-    return inserted.identifiers[0].id as string;
   }
 
   private projectionQuery(
@@ -306,7 +148,6 @@ export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
       .addSelect('charge.status', 'status')
       .addSelect('charge.service_plan_id', 'servicePlanId')
       .addSelect('charge.service_description', 'serviceDescription')
-      .addSelect('charge.planned_sessions', 'plannedSessions')
       .addSelect('charge.effective_sessions', 'effectiveSessions')
       .addSelect(
         "charge.status = 'OPEN' AND charge.due_date < :today",
@@ -339,7 +180,6 @@ export class MonthlyChargesRepository extends MonthlyChargePaymentWriter {
     return {
       ...row,
       dueDate: String(row.dueDate),
-      plannedSessions: Number(row.plannedSessions),
       effectiveSessions: Number(row.effectiveSessions),
       paymentCreatedAt: row.paymentCreatedAt
         ? new Date(row.paymentCreatedAt)

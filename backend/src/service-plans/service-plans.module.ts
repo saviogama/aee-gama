@@ -9,14 +9,15 @@ import {
 } from './api/service-plans.controller';
 import { CronSecretGuard } from './api/cron-secret.guard';
 import { ServicePlanJobsController } from './api/service-plan-jobs.controller';
-import { FixedEndMaterializerService } from './application/fixed-end-materializer.service';
+import { ServicePlanClosingService } from './application/service-plan-closing.service';
 import { ServicePlansService } from './application/service-plans.service';
 import { ServicePlanEntity } from './infrastructure/service-plan.entity';
+import { ServicePlanSessionEntity } from './infrastructure/service-plan-session.entity';
 import { ServicePlansRepository } from './infrastructure/service-plans.repository';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ServicePlanEntity]),
+    TypeOrmModule.forFeature([ServicePlanEntity, ServicePlanSessionEntity]),
     ChildrenQueriesModule,
     MonthlyChargesModule,
   ],
@@ -28,10 +29,10 @@ import { ServicePlansRepository } from './infrastructure/service-plans.repositor
   providers: [
     ServicePlansRepository,
     ServicePlansService,
-    FixedEndMaterializerService,
+    ServicePlanClosingService,
     CronSecretGuard,
     { provide: CurrentServicePlanQuery, useExisting: ServicePlansService },
   ],
-  exports: [CurrentServicePlanQuery, FixedEndMaterializerService],
+  exports: [CurrentServicePlanQuery, ServicePlanClosingService],
 })
 export class ServicePlansModule {}

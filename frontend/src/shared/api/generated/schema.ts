@@ -280,7 +280,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/internal/jobs/materialize-service-plans": {
+    "/internal/jobs/close-service-plans": {
         parameters: {
             query?: never;
             header?: never;
@@ -289,55 +289,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["materializeFixedEndServicePlans"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/monthly-confirmations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listPendingMonthlyConfirmations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/service-plans/{servicePlanId}/monthly-confirmations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["confirmMonthlyService"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/service-plans/{servicePlanId}/monthly-pauses": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["pauseMonthlyService"];
+        post: operations["closeServicePlans"];
         delete?: never;
         options?: never;
         head?: never;
@@ -375,7 +327,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["updateMonthlyCharge"];
+        patch?: never;
         trace?: never;
     };
     "/monthly-charges/{monthlyChargeId}/cancel": {
@@ -498,9 +450,10 @@ export interface components {
             /** @constant */
             status: "ok";
         };
-        ServicePlanMaterializationResult: {
-            created: number;
-            ended: number;
+        ServicePlanClosingResult: {
+            chargesCreated: number;
+            plansEnded: number;
+            plansEndedWithoutCharge: number;
         };
         Admin: {
             /** @example admin */
@@ -571,26 +524,16 @@ export interface components {
         ServicePlanStatus: "ACTIVE" | "ENDED" | "CANCELED" | "ARCHIVED";
         ServicePlanInput: {
             description: string;
-            /** Format: date */
-            startDate: string;
             /**
-             * @description Optional final month. The backend derives the final date using the
-             *     start-day anchor or the month's last valid day.
+             * Format: date
+             * @description Current Sao Paulo business month, first through penultimate day.
              */
-            endMonth?: components["schemas"]["YearMonth"] | null;
-            plannedSessions: number;
-            defaultMonthlyAmount: components["schemas"]["ServicePlanAmount"];
+            startDate: string;
         };
         ServicePlanUpdateInput: {
             description: string;
-            /**
-             * @description Optional final month. It must not precede the immutable start month.
-             *     The backend derives the final date using the start-day anchor or the
-             *     month's last valid day.
-             */
-            endMonth?: components["schemas"]["YearMonth"] | null;
-            plannedSessions: number;
-            defaultMonthlyAmount: components["schemas"]["ServicePlanAmount"];
+            totalAmount: components["schemas"]["NonNegativeAmount"];
+            sessionDates: string[];
         };
         ServicePlanSummary: {
             /** Format: uuid */
@@ -603,16 +546,23 @@ export interface components {
             childId: string;
             /** Format: date */
             startDate: string;
-            endDate?: string | null;
-            plannedSessions: number;
-            defaultMonthlyAmount: components["schemas"]["Money"];
-            dueDay: number;
+            /** Format: date */
+            endDate: string;
+            totalAmount: components["schemas"]["Money"];
+            sessionDates: string[];
+            effectiveSessions: number;
         };
         ServicePlanPage: components["schemas"]["PageMetadata"] & {
             items: components["schemas"]["ServicePlan"][];
         };
-        ServicePlanAmount: {
+        PositiveAmount: {
             /** @description Positive BRL amount with exactly two decimal places. */
+            amount: string;
+            /** @constant */
+            currency: "BRL";
+        };
+        NonNegativeAmount: {
+            /** @description Nonnegative BRL amount with exactly two decimal places. */
             amount: string;
             /** @constant */
             currency: "BRL";
@@ -638,48 +588,12 @@ export interface components {
             /** Format: uuid */
             servicePlanId: string;
             serviceDescription: string;
-            plannedSessions: number;
             effectiveSessions: number;
             payment?: components["schemas"]["Payment"] | null;
             receipt?: components["schemas"]["ReceiptSummary"] | null;
         };
-        MonthlyChargeUpdate: {
-            effectiveSessions?: number;
-            totalAmount?: components["schemas"]["ServicePlanAmount"];
-        };
         MonthlyChargePage: components["schemas"]["PageMetadata"] & {
             items: components["schemas"]["MonthlyChargeSummary"][];
-        };
-        PendingMonthlyConfirmation: {
-            /** Format: uuid */
-            servicePlanId: string;
-            /** Format: uuid */
-            childId: string;
-            childName: string;
-            serviceDescription: string;
-            referenceMonth: components["schemas"]["YearMonth"];
-            suggestedSessions: number;
-            suggestedAmount: components["schemas"]["Money"];
-            previousServicedMonth?: components["schemas"]["YearMonth"] | null;
-        };
-        MonthlyConfirmationInput: {
-            referenceMonth: components["schemas"]["YearMonth"];
-            effectiveSessions: number;
-            totalAmount: components["schemas"]["ServicePlanAmount"];
-        };
-        MonthlyPauseInput: {
-            referenceMonth: components["schemas"]["YearMonth"];
-            reason?: string | null;
-        };
-        MonthlyPause: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            servicePlanId: string;
-            referenceMonth: components["schemas"]["YearMonth"];
-            reason?: string | null;
-            /** Format: date-time */
-            createdAt: string;
         };
         PaymentInput: {
             /** Format: date */
@@ -735,7 +649,6 @@ export interface components {
             overdueCharges: number;
             /** @description Charges for the selected reference month that are already paid */
             paidChargesForMonth: number;
-            pendingMonthlyConfirmations: number;
         };
         PublicChildHistory: {
             childName: string;
@@ -1348,7 +1261,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Service plan updated for future months */
+            /** @description Service plan updated before month-end */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1416,7 +1329,7 @@ export interface operations {
             500: components["responses"]["InternalServerError"];
         };
     };
-    materializeFixedEndServicePlans: {
+    closeServicePlans: {
         parameters: {
             query?: never;
             header?: never;
@@ -1425,102 +1338,16 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Fixed-end service plans materialized */
+            /** @description Expired service plans closed */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServicePlanMaterializationResult"];
+                    "application/json": components["schemas"]["ServicePlanClosingResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
-            500: components["responses"]["InternalServerError"];
-        };
-    };
-    listPendingMonthlyConfirmations: {
-        parameters: {
-            query: {
-                month: components["parameters"]["ReferenceMonth"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Open-ended service plans awaiting a monthly decision */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PendingMonthlyConfirmation"][];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            500: components["responses"]["InternalServerError"];
-        };
-    };
-    confirmMonthlyService: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                servicePlanId: components["parameters"]["ServicePlanId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MonthlyConfirmationInput"];
-            };
-        };
-        responses: {
-            /** @description Monthly charge created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonthlyCharge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationError"];
-            500: components["responses"]["InternalServerError"];
-        };
-    };
-    pauseMonthlyService: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                servicePlanId: components["parameters"]["ServicePlanId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MonthlyPauseInput"];
-            };
-        };
-        responses: {
-            /** @description Monthly pause recorded */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonthlyPause"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationError"];
             500: components["responses"]["InternalServerError"];
         };
     };
@@ -1579,37 +1406,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            500: components["responses"]["InternalServerError"];
-        };
-    };
-    updateMonthlyCharge: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                monthlyChargeId: components["parameters"]["MonthlyChargeId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MonthlyChargeUpdate"];
-            };
-        };
-        responses: {
-            /** @description Updated monthly charge */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MonthlyCharge"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["ValidationError"];
             500: components["responses"]["InternalServerError"];
         };
     };

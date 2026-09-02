@@ -10,7 +10,6 @@ export type PaymentChargeSnapshot = {
   dueDate: string;
   servicePlanId: string;
   serviceDescription: string;
-  plannedSessions: number;
   effectiveSessions: number;
 };
 

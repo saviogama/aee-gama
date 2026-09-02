@@ -5,7 +5,6 @@ export type DashboardMonthlyChargeMetrics = {
   openCharges: number;
   overdueCharges: number;
   paidChargesForMonth: number;
-  decidedMonthlyConfirmations: number;
 };
 
 export abstract class DashboardMonthlyChargeQuery {
@@ -14,7 +13,6 @@ export abstract class DashboardMonthlyChargeQuery {
     input: {
       referenceMonth: string;
       today: string;
-      pendingEligiblePlanIds: string[];
     },
   ): Promise<DashboardMonthlyChargeMetrics>;
 }

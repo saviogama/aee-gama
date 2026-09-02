@@ -24,7 +24,6 @@ what requires attention without unnecessary navigation.
 ## API Operations
 
 - `getDashboardSummary`
-- `listPendingMonthlyConfirmations`
 - `listMonthlyCharges`
 
 ## Requirements
@@ -56,12 +55,10 @@ Display actionable sections in this order:
 
 1. open charges approaching their due date;
 2. overdue charges;
-3. recent payments;
-4. pending monthly confirmations.
+3. recent payments.
 
-Overdue and pending section headings include their direct counts. Upcoming,
-overdue, recent-payment, and pending items use neutral, urgent red, positive
-green, and pending amber treatments respectively.
+The overdue section heading includes its direct count. Upcoming, overdue, and
+recent-payment items use neutral, urgent red, and positive green treatments.
 
 Each item must link directly to the relevant child, service plan, or monthly
 charge action.
@@ -86,7 +83,6 @@ A zero value is valid data and must not appear as a loading or error state.
 
 - current month with mixed financial states;
 - month with no charges;
-- pending confirmations;
 - overdue charges;
 - partial empty sections;
 - API failure.
@@ -99,7 +95,7 @@ A zero value is valid data and must not appear as a loading or error state.
 - The active-plan trend contains 12 chronological points ending in the selected
   month and clearly communicates increase, decrease, or stability.
 - Open charges include overdue charges.
-- Pending and overdue work is visible without navigating elsewhere.
+- Overdue work is visible without navigating elsewhere.
 - Every actionable item opens the correct workflow.
 - The layout is desktop-first and remains usable on smaller screens.
 - Tests cover month navigation, empty state, metrics, and actionable sections.

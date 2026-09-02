@@ -25,7 +25,7 @@ describe('DashboardService', () => {
             .slice(0, 7),
           count: index,
         })),
-        pendingEligiblePlanIds: ['plan-1', 'plan-2'],
+        provisionalRevenue: '25.15',
       }),
     } as unknown as DashboardServicePlanQuery;
     const monthlyCharges = {
@@ -34,7 +34,6 @@ describe('DashboardService', () => {
         openCharges: 2,
         overdueCharges: 1,
         paidChargesForMonth: 1,
-        decidedMonthlyConfirmations: 1,
       }),
     } as unknown as DashboardMonthlyChargeQuery;
     const payments = {
@@ -62,17 +61,14 @@ describe('DashboardService', () => {
       month: '2026-08',
       activeServicePlans: 3,
       activeServicePlansTrend: Array.from({ length: 12 }, (_, index) => ({
-        month: new Date(Date.UTC(2025, index + 8, 1))
-          .toISOString()
-          .slice(0, 7),
+        month: new Date(Date.UTC(2025, index + 8, 1)).toISOString().slice(0, 7),
         count: index,
       })),
-      expectedRevenue: { amount: '100.10', currency: 'BRL' },
+      expectedRevenue: { amount: '125.25', currency: 'BRL' },
       receivedRevenue: { amount: '50.05', currency: 'BRL' },
       openCharges: 2,
       overdueCharges: 1,
       paidChargesForMonth: 1,
-      pendingMonthlyConfirmations: 1,
     });
   });
 });

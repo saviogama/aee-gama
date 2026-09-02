@@ -14,9 +14,8 @@ Status: Draft
 
 ## Goal
 
-Allow the administrator to manage monthly charges, confirm continuation of
-open-ended service plans, record monthly pauses, and resolve open or overdue
-charges.
+Allow the administrator to review and resolve immutable monthly charges created
+after service-plan month-end.
 
 ## Routes
 
@@ -26,28 +25,11 @@ charges.
 
 ## API Operations
 
-- `listPendingMonthlyConfirmations`
-- `confirmMonthlyService`
-- `pauseMonthlyService`
 - `listMonthlyCharges`
 - `getMonthlyCharge`
-- `updateMonthlyCharge`
 - `cancelMonthlyCharge`
 
 ## Requirements
-
-### Pending Monthly Decisions
-
-For every open-ended active service plan awaiting the selected month:
-
-- show child and service description;
-- prefill sessions and amount from the last serviced month;
-- allow confirmation with at least one effective session;
-- require a strictly positive total amount;
-- allow recording a pause with an optional reason;
-- keep undecided items pending indefinitely.
-
-A pause does not create a monthly charge or end the service plan.
 
 ### Charge Details
 
@@ -56,7 +38,6 @@ Show:
 - child;
 - service description;
 - reference month;
-- planned sessions;
 - effective sessions;
 - total amount;
 - due date;
@@ -64,14 +45,11 @@ Show:
 - overdue indicator;
 - payment and receipt when present.
 
-### Editing
+### Immutability
 
-- Planned sessions are read-only historical reference.
-- Effective sessions and total amount are editable while unpaid.
-- Total amount must remain strictly positive when edited.
-- Editing remains allowed after the due date.
-- Paid and canceled charges are read-only.
-- Do not derive the total from a per-session price.
+- Effective sessions and total amount are read-only snapshots from the closed
+  plan for open, overdue, paid, and canceled charges.
+- Do not render a charge edit form or derive total from a per-session price.
 
 ### Cancellation
 
@@ -83,34 +61,33 @@ Show:
 ### Status
 
 - Display open, overdue, paid, and canceled states.
-- Treat overdue as derived from an open charge whose due date has passed.
+- Every charge is due on day 3 of the month after its reference month.
+- Treat overdue as derived from an open charge starting on day 4 in Sao Paulo;
+  no visible or background status-transition flow is required.
 
 ## Mock Scenarios
 
-- pending monthly confirmation;
-- confirmation prefilled from a previous serviced month;
-- monthly pause;
-- open charge before due date;
-- overdue editable charge;
+- open charge on days 1 through 3;
+- overdue charge from day 4;
 - paid immutable charge;
 - canceled immutable charge;
 - cancellation conflict;
-- validation for zero sessions.
+- charge snapshot with effective sessions and total amount.
 
 ## Acceptance Criteria
 
-- Pending open-ended plans can be confirmed or paused.
-- Confirmation creates a monthly charge with at least one effective session.
-- Planned sessions remain visible and read-only.
-- Effective sessions and amount can be edited until payment.
-- Overdue unpaid charges remain editable.
-- Paid and canceled charges cannot be edited.
+- No pending-confirmation or monthly-pause section, action, copy, or request
+  remains.
+- Effective sessions and total amount are displayed but never editable.
+- Day-3 open and day-4 overdue states are correct.
 - Cancellation is irreversible and clearly confirmed.
-- Tests cover confirmation, pause, editing, overdue derivation, and cancellation.
+- Tests cover immutable details, overdue derivation, payment entry points, and
+  cancellation.
 
 ## Non-Goals
 
 - zero-session monthly charges;
+- manual monthly confirmation or pause;
 - partial payments;
 - automatic payment collection;
 - per-session price calculation;

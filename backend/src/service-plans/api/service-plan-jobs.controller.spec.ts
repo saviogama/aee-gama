@@ -1,14 +1,22 @@
 import { ServicePlanJobsController } from './service-plan-jobs.controller';
-import type { FixedEndMaterializerService } from '../application/fixed-end-materializer.service';
+import type { ServicePlanClosingService } from '../application/service-plan-closing.service';
 
 describe('ServicePlanJobsController', () => {
-  it('delegates materialization and returns only its counts', async () => {
-    const materializer = {
-      run: jest.fn().mockResolvedValue({ created: 2, ended: 1 }),
-    } as unknown as FixedEndMaterializerService;
-    const controller = new ServicePlanJobsController(materializer);
+  it('delegates closing and returns only its counts', async () => {
+    const closing = {
+      run: jest.fn().mockResolvedValue({
+        chargesCreated: 2,
+        plansEnded: 3,
+        plansEndedWithoutCharge: 1,
+      }),
+    } as unknown as ServicePlanClosingService;
+    const controller = new ServicePlanJobsController(closing);
 
-    await expect(controller.run()).resolves.toEqual({ created: 2, ended: 1 });
-    expect(materializer.run).toHaveBeenCalledWith();
+    await expect(controller.run()).resolves.toEqual({
+      chargesCreated: 2,
+      plansEnded: 3,
+      plansEndedWithoutCharge: 1,
+    });
+    expect(closing.run).toHaveBeenCalledWith();
   });
 });

@@ -29,7 +29,6 @@ export class DashboardService {
       const chargeMetrics = await this.monthlyCharges.metrics(manager, {
         referenceMonth,
         today: this.clock.today(),
-        pendingEligiblePlanIds: planMetrics.pendingEligiblePlanIds,
       });
       const receivedRevenue = await this.payments.receivedRevenue(
         manager,
@@ -40,19 +39,23 @@ export class DashboardService {
         activeServicePlans: planMetrics.activeServicePlans,
         activeServicePlansTrend: planMetrics.activeServicePlansTrend,
         expectedRevenue: {
-          amount: chargeMetrics.expectedRevenue,
+          amount: this.addMoney(
+            chargeMetrics.expectedRevenue,
+            planMetrics.provisionalRevenue,
+          ),
           currency: 'BRL',
         },
         receivedRevenue: { amount: receivedRevenue, currency: 'BRL' },
         openCharges: chargeMetrics.openCharges,
         overdueCharges: chargeMetrics.overdueCharges,
         paidChargesForMonth: chargeMetrics.paidChargesForMonth,
-        pendingMonthlyConfirmations: Math.max(
-          0,
-          planMetrics.pendingEligiblePlanIds.length -
-            chargeMetrics.decidedMonthlyConfirmations,
-        ),
       };
     });
+  }
+
+  private addMoney(left: string, right: string): string {
+    const cents = (value: string) => BigInt(value.replace('.', ''));
+    const total = (cents(left) + cents(right)).toString().padStart(3, '0');
+    return `${total.slice(0, -2)}.${total.slice(-2)}`;
   }
 }

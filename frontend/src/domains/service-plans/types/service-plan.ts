@@ -10,15 +10,13 @@ export type ServicePlanStatus = components['schemas']['ServicePlanStatus'];
 export type ServicePlanFormValues = {
   description: string;
   startDate: string;
-  endMonth: string;
-  plannedSessions: number;
-  defaultMonthlyAmount: string;
 };
 
-export type ServicePlanUpdateFormValues = Omit<
-  ServicePlanFormValues,
-  'startDate'
->;
+export type ServicePlanUpdateFormValues = {
+  description: string;
+  totalAmount: string;
+  sessionDates: string[];
+};
 
 export type ServicePlanCreateResponse = NonNullable<
   operations['createServicePlan']['responses'][201]['content']['application/json']

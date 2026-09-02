@@ -1,26 +1,25 @@
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
   Equals,
+  IsArray,
   IsDateString,
-  IsInt,
   IsNotEmpty,
-  IsOptional,
   IsString,
   Matches,
-  Min,
   ValidateNested,
 } from 'class-validator';
 import type { components } from '../../openapi/generated/schema';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
-const amountPattern = /^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/;
-const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
-type ServicePlanAmount = components['schemas']['ServicePlanAmount'];
+const amountPattern = /^(?:0|[1-9]\d*)\.\d{2}$/;
+type NonNegativeAmount = components['schemas']['NonNegativeAmount'];
 type ServicePlanInput = components['schemas']['ServicePlanInput'];
 type ServicePlanUpdateInput = components['schemas']['ServicePlanUpdateInput'];
 
-class ServicePlanAmountDto implements ServicePlanAmount {
+class NonNegativeAmountDto implements NonNegativeAmount {
   @Transform(trim)
   @IsString()
   @Matches(amountPattern)
@@ -30,34 +29,29 @@ class ServicePlanAmountDto implements ServicePlanAmount {
   currency: 'BRL';
 }
 
-class ServicePlanFieldsDto {
+export class ServicePlanInputDto implements ServicePlanInput {
   @Transform(trim)
   @IsString()
   @IsNotEmpty()
   description: string;
 
-  @IsOptional()
-  @Matches(monthPattern)
-  endMonth?: string | null;
-
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  plannedSessions: number;
-
-  @ValidateNested()
-  @Type(() => ServicePlanAmountDto)
-  defaultMonthlyAmount: ServicePlanAmountDto;
-}
-
-export class ServicePlanInputDto
-  extends ServicePlanFieldsDto
-  implements ServicePlanInput
-{
   @IsDateString({ strict: true })
   startDate: string;
 }
 
-export class ServicePlanUpdateInputDto
-  extends ServicePlanFieldsDto
-  implements ServicePlanUpdateInput {}
+export class ServicePlanUpdateInputDto implements ServicePlanUpdateInput {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty()
+  description: string;
+
+  @ValidateNested()
+  @Type(() => NonNegativeAmountDto)
+  totalAmount: NonNegativeAmountDto;
+
+  @IsArray()
+  @ArrayMaxSize(31)
+  @ArrayUnique()
+  @IsDateString({ strict: true }, { each: true })
+  sessionDates: string[];
+}

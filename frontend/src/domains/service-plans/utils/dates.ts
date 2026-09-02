@@ -1,5 +1,3 @@
-import { formatDate } from '@/shared/utils/month';
-
 function parseDate(value: string) {
   const [year, month, day] = value.split('-').map(Number);
   return { year, month, day };
@@ -16,34 +14,24 @@ export function isCalendarDate(value: string) {
   );
 }
 
-export function isYearMonth(value: string) {
-  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
-}
-
-export function compareMonths(left: string, right: string) {
-  return left.localeCompare(right);
-}
-
 function daysInMonth(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-export function deriveEndDate(startDate: string, endMonth: string) {
-  if (!isCalendarDate(startDate) || !isYearMonth(endMonth)) return null;
-  const { day } = parseDate(startDate);
-  const [year, month] = endMonth.split('-').map(Number);
-  const finalDay = Math.min(day, daysInMonth(year, month));
-  return `${endMonth}-${String(finalDay).padStart(2, '0')}`;
+export function endOfMonth(value: string) {
+  if (!isCalendarDate(value)) return '';
+  const { year, month } = parseDate(value);
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(daysInMonth(year, month)).padStart(2, '0')}`;
 }
 
-export function monthFromEndDate(endDate: string | null | undefined) {
-  return endDate ? endDate.slice(0, 7) : '';
-}
-
-export function formatDerivedDate(value: string | null) {
-  return value ? formatDate(value) : '';
-}
-
-export function dueRule(dueDay: number) {
-  return `A cobrança vence no dia ${dueDay} do mês seguinte; quando esse dia não existir, vale o último dia do mês.`;
+export function datesBetween(startDate: string, endDate: string) {
+  if (!isCalendarDate(startDate) || !isCalendarDate(endDate)) return [];
+  const dates: string[] = [];
+  const cursor = new Date(`${startDate}T00:00:00Z`);
+  const end = new Date(`${endDate}T00:00:00Z`);
+  while (cursor <= end) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
 }

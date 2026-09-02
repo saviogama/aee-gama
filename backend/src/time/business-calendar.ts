@@ -47,19 +47,15 @@ export function nextMonth(month: string): string {
     : `${year}-${String(value + 1).padStart(2, '0')}`;
 }
 
-export function dueDate(reference: string, anchorDay: number): string {
-  return anchoredDate(nextMonth(reference), anchorDay);
+export function dueDate(reference: string): string {
+  return anchoredDate(nextMonth(reference), 3);
 }
 
-export function endDate(
-  startDate: string,
-  endMonth: string | null,
-): string | null {
-  if (endMonth === null) return null;
-  if (!isCalendarDate(startDate) || !isYearMonth(endMonth)) {
-    throw new Error('Invalid service plan dates.');
-  }
-  return anchoredDate(endMonth, Number(startDate.slice(8, 10)));
+export function lastDayOfMonth(dateOrMonth: string): string {
+  const month =
+    dateOrMonth.length === 7 ? dateOrMonth : referenceMonth(dateOrMonth);
+  if (!isYearMonth(month)) throw new Error('Invalid calendar month.');
+  return anchoredDate(month, 31);
 }
 
 export function businessMonth(now = new Date()): string {

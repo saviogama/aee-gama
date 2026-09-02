@@ -23,8 +23,6 @@ import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
 import { createValidationPipe } from '../http/validation/validation.pipe';
 import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
-import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
-import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
 import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
 import {
   CurrentServicePlanQuery,
@@ -89,9 +87,7 @@ describe('children management with PostgreSQL', () => {
             GuardianEntity,
             PublicLinkEntity,
             ServicePlanEntity,
-            MonthlyDecisionEntity,
             MonthlyChargeEntity,
-            MonthlyPauseEntity,
           ],
         }),
         AuthModule,
@@ -399,9 +395,7 @@ async function prepareTestDatabase(): Promise<string> {
       GuardianEntity,
       PublicLinkEntity,
       ServicePlanEntity,
-      MonthlyDecisionEntity,
       MonthlyChargeEntity,
-      MonthlyPauseEntity,
     ],
     migrations: [
       CreateAuth1786075200000,

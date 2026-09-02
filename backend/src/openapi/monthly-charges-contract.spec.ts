@@ -2,39 +2,15 @@ import type { components, operations } from './generated/schema';
 import { parseCanonicalOpenApi } from './canonical-open-api';
 
 describe('canonical monthly-charge contract', () => {
-  it('defines all seven approved operations and responses', () => {
+  it('exposes only immutable charge list, detail, and cancel operations', () => {
     const contract = parseCanonicalOpenApi();
     const expected = [
-      [
-        '/monthly-confirmations',
-        'get',
-        'listPendingMonthlyConfirmations',
-        ['200', '401', '500'],
-      ],
-      [
-        '/service-plans/{servicePlanId}/monthly-confirmations',
-        'post',
-        'confirmMonthlyService',
-        ['201', '401', '404', '409', '422', '500'],
-      ],
-      [
-        '/service-plans/{servicePlanId}/monthly-pauses',
-        'post',
-        'pauseMonthlyService',
-        ['201', '401', '404', '409', '422', '500'],
-      ],
       ['/monthly-charges', 'get', 'listMonthlyCharges', ['200', '401', '500']],
       [
         '/monthly-charges/{monthlyChargeId}',
         'get',
         'getMonthlyCharge',
         ['200', '401', '404', '500'],
-      ],
-      [
-        '/monthly-charges/{monthlyChargeId}',
-        'patch',
-        'updateMonthlyCharge',
-        ['200', '401', '404', '409', '422', '500'],
       ],
       [
         '/monthly-charges/{monthlyChargeId}/cancel',
@@ -49,30 +25,17 @@ describe('canonical monthly-charge contract', () => {
       for (const status of statuses)
         expect(operation?.responses).toHaveProperty(status);
     }
-  });
+    expect(contract.paths).not.toHaveProperty('/monthly-confirmations');
+    expect(
+      contract.paths['/monthly-charges/{monthlyChargeId}'],
+    ).not.toHaveProperty('patch');
 
-  it('uses generated money, decision, and update transport types', () => {
-    const confirmation: components['schemas']['MonthlyConfirmationInput'] = {
-      referenceMonth: '2026-08',
-      effectiveSessions: 4,
-      totalAmount: { amount: '850.00', currency: 'BRL' },
-    };
-    const pause: components['schemas']['MonthlyPauseInput'] = {
-      referenceMonth: '2026-08',
-      reason: null,
-    };
-    const update: components['schemas']['MonthlyChargeUpdate'] = {
-      totalAmount: { amount: '900.00', currency: 'BRL' },
-    };
-    const operations: (keyof operations)[] = [
-      'listPendingMonthlyConfirmations',
-      'confirmMonthlyService',
-      'pauseMonthlyService',
+    const charge: components['schemas']['MonthlyCharge'] | null = null;
+    const operationIds: (keyof operations)[] = [
       'listMonthlyCharges',
       'getMonthlyCharge',
-      'updateMonthlyCharge',
       'cancelMonthlyCharge',
     ];
-    expect({ confirmation, pause, update, operations }).toBeDefined();
+    expect({ charge, operationIds }).toBeDefined();
   });
 });

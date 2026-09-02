@@ -24,21 +24,26 @@ function dependencies(fetchMock: typeof fetch) {
   };
 }
 
-describe('Cloudflare scheduled materialization', () => {
+describe('Cloudflare scheduled service-plan closing', () => {
   it('calls the exact internal endpoint with the secret header', async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(Response.json({ created: 2, ended: 1 }));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        chargesCreated: 2,
+        plansEnded: 3,
+        plansEndedWithoutCharge: 1,
+      }),
+    );
     const deps = dependencies(fetchMock);
 
     await expect(runScheduledJob(environment, deps)).resolves.toEqual({
-      created: 2,
-      ended: 1,
+      chargesCreated: 2,
+      plansEnded: 3,
+      plansEndedWithoutCharge: 1,
     });
     const [target, init] = fetchMock.mock.calls[0]!;
     expect(typeof target).toBe('string');
     expect(String(target)).toBe(
-      'https://backend.example/api/internal/jobs/materialize-service-plans',
+      'https://backend.example/api/internal/jobs/close-service-plans',
     );
     expect(init?.method).toBe('POST');
     expect(new Headers(init?.headers).get('x-cron-secret')).toBe(
@@ -80,12 +85,19 @@ describe('Cloudflare scheduled materialization', () => {
       const fetchMock = vi
         .fn<typeof fetch>()
         .mockResolvedValueOnce(new Response(null, { status }))
-        .mockResolvedValueOnce(Response.json({ created: 0, ended: 0 }));
+        .mockResolvedValueOnce(
+          Response.json({
+            chargesCreated: 0,
+            plansEnded: 0,
+            plansEndedWithoutCharge: 0,
+          }),
+        );
       const deps = dependencies(fetchMock);
 
       await expect(runScheduledJob(environment, deps)).resolves.toEqual({
-        created: 0,
-        ended: 0,
+        chargesCreated: 0,
+        plansEnded: 0,
+        plansEndedWithoutCharge: 0,
       });
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(deps.sleep).toHaveBeenCalledWith(5_000);
@@ -119,13 +131,17 @@ describe('Cloudflare scheduled materialization', () => {
   });
 
   it('rejects invalid successful responses without retrying', async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(Response.json({ created: -1, ended: 'none' }));
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({
+        chargesCreated: -1,
+        plansEnded: 0,
+        plansEndedWithoutCharge: 0,
+      }),
+    );
     const deps = dependencies(fetchMock);
 
     await expect(runScheduledJob(environment, deps)).rejects.toThrow(
-      'Invalid materialization response',
+      'Invalid closing response',
     );
     expect(fetchMock).toHaveBeenCalledOnce();
   });
@@ -158,7 +174,7 @@ describe('Cloudflare scheduled materialization', () => {
     ).rejects.toThrow('status 401');
 
     const logged = errorLog.mock.calls.flat().join(' ');
-    expect(logged).toContain('materialization_failed');
+    expect(logged).toContain('service_plan_closing_failed');
     expect(logged).not.toContain(environment.BACKEND_ORIGIN);
     expect(logged).not.toContain(environment.CRON_SECRET);
     expect(logged).not.toContain('private upstream detail');

@@ -39,22 +39,27 @@ A guardian belongs to exactly one child and has no authenticated account.
 
 API and code term for **atendimento**.
 
-A service plan is the ongoing service arrangement for a child. It contains:
+A service plan is the service arrangement for one child in one calendar month.
+It contains:
 
 - a free-text description;
 - a start date;
-- an optional end month;
-- planned monthly sessions;
-- a default monthly amount;
-- a recurring due-day anchor derived from the start date.
+- an end date fixed to the last calendar day of the start month;
+- zero or more unique session dates;
+- a total amount, initially BRL 0.00.
 
 A child may have only one active service plan.
 
-The planned sessions and default amount may change for future months without
-changing monthly charges already created.
+The administrator creates a new plan manually for each month. Plans do not
+recur and have no configurable end month. Creation is allowed only for the
+current `America/Sao_Paulo` business month, using any start day from the first
+through the penultimate calendar day. No plan may be created on the last
+business day of the month.
 
-The service plan end date must preserve the start-day anchor. The UI must collect
-an end month instead of allowing an arbitrary end date.
+While the plan is active and its end date has not passed, the administrator may
+edit its description and total amount and toggle at most one session on each
+date from the start date through the end date. Future dates inside that interval
+are allowed. After the end date, plan content is immutable.
 
 ## Monthly Charge
 
@@ -63,57 +68,32 @@ API and code term for **mensalidade**.
 A monthly charge is the financial record for one service month. It contains:
 
 - reference month;
-- planned sessions copied from the service plan;
-- effective sessions;
+- effective sessions counted from the plan's session dates;
 - total amount;
 - due date;
 - status.
 
-A monthly charge must contain at least one effective session.
+A monthly charge is created only after its plan month ends and only when the
+plan has at least one session and a strictly positive total amount. Otherwise,
+the plan ends without a charge.
 
-Effective sessions and total amount may be changed while the charge is unpaid,
-including after its due date.
-
-A paid monthly charge is immutable.
-
-## Monthly Confirmation
-
-The administrator decision that an open-ended service plan will continue in a
-specific month.
-
-The confirmation:
-
-- starts with values suggested from the last serviced month;
-- requires at least one effective session;
-- creates the monthly charge for that month.
-
-Until confirmation or pause, the month remains pending indefinitely.
-
-## Monthly Pause
-
-The explicit decision that an open-ended service plan will not occur in a
-specific month.
-
-A pause:
-
-- does not create a monthly charge;
-- may include an optional administrative reason;
-- prevents the month from remaining pending;
-- does not end the service plan.
+The charge is an immutable snapshot of the closed plan. Effective sessions and
+total amount cannot be edited on the charge. A paid monthly charge is immutable;
+an open charge may only be paid or canceled.
 
 ## Due Date
 
 The date by which a monthly charge is expected to be paid.
 
-The due-day anchor is derived from the service plan start day. Each monthly
-charge is due on that day in the following month.
-
-When the anchor day does not exist in a month, use that month's last valid day.
+Every monthly charge is available as open after the closing job runs on the
+first day of the following month and is due on that month's third calendar day.
+It remains non-overdue on days 1, 2, and 3 and becomes overdue at 00:00 on day 4
+in `America/Sao_Paulo`.
 
 Examples:
 
-- service starts on August 12: the August charge is due on September 12;
-- service starts on January 31: the January charge is due on February 28 or 29.
+- a September plan closes on September 30 and its charge is due on October 3;
+- a February plan closes on February 28 or 29 and its charge is due on March 3.
 
 ## Open
 
@@ -171,18 +151,19 @@ administrator and never appear in the public area.
 
 ## Ended Service Plan
 
-A service plan that reached its configured final month.
+A service plan whose calendar month was closed by the scheduled job.
 
-No new monthly charges are created after it ends.
+The closing job creates at most one monthly charge and then ends the plan. A
+plan with zero sessions or zero total amount ends without a charge.
 
 Existing open or overdue charges remain unchanged.
 
 ## Canceled Service Plan
 
-A service plan intentionally stopped before its configured end or manually
-stopped when it has no end date.
+A service plan intentionally stopped before its calendar-month end.
 
-Cancellation does not modify existing monthly charges.
+Cancellation prevents charge creation and preserves the canceled plan only as
+administrative history.
 
 ## Archived Record
 

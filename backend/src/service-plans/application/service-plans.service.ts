@@ -4,11 +4,12 @@ import {
   ChildAvailabilityQuery,
   CurrentServicePlanQuery,
 } from '../../children/application/children.ports';
+import { MonthlyChargeClock } from '../../monthly-charges/application/monthly-charge-clock';
 import type { components } from '../../openapi/generated/schema';
 import {
-  endDate,
   isCalendarDate,
-  isYearMonth,
+  lastDayOfMonth,
+  referenceMonth,
 } from '../../time/business-calendar';
 import {
   ActiveServicePlanConflictException,
@@ -17,8 +18,10 @@ import {
   ServicePlanStateConflictException,
   ServicePlanValidationException,
 } from '../domain/service-plan.errors';
-import type { ServicePlanEntity } from '../infrastructure/service-plan.entity';
-import { ServicePlansRepository } from '../infrastructure/service-plans.repository';
+import {
+  ServicePlansRepository,
+  type ServicePlanRecord,
+} from '../infrastructure/service-plans.repository';
 
 type ServicePlan = components['schemas']['ServicePlan'];
 type ServicePlanInput = components['schemas']['ServicePlanInput'];
@@ -29,6 +32,7 @@ export class ServicePlansService implements CurrentServicePlanQuery {
   constructor(
     private readonly repository: ServicePlansRepository,
     private readonly children: ChildAvailabilityQuery,
+    private readonly clock: MonthlyChargeClock,
   ) {}
 
   async list(input: {
@@ -50,16 +54,15 @@ export class ServicePlansService implements CurrentServicePlanQuery {
 
   async create(childId: string, input: ServicePlanInput): Promise<ServicePlan> {
     await this.requireChild(childId, false);
-    this.validateDates(input.startDate, input.endMonth ?? null);
+    const today = this.clock.today();
+    this.validateCreationDate(input.startDate, today);
     try {
       return this.map(
         await this.repository.create({
           childId,
-          description: input.description,
+          description: input.description.trim(),
           startDate: input.startDate,
-          endDate: endDate(input.startDate, input.endMonth ?? null),
-          plannedSessions: input.plannedSessions,
-          defaultMonthlyAmount: input.defaultMonthlyAmount.amount,
+          endDate: lastDayOfMonth(input.startDate),
         }),
       );
     } catch (error) {
@@ -89,25 +92,26 @@ export class ServicePlansService implements CurrentServicePlanQuery {
   ): Promise<ServicePlan> {
     const current = await this.repository.findById(id);
     if (!current) throw new ServicePlanNotFoundException();
-    this.validateDates(current.startDate, input.endMonth ?? null);
-    const result = await this.repository.updateActive(id, {
-      description: input.description,
-      endDate: endDate(current.startDate, input.endMonth ?? null),
-      plannedSessions: input.plannedSessions,
-      defaultMonthlyAmount: input.defaultMonthlyAmount.amount,
-    });
-    return this.transitionResult(result);
+    this.validateSessions(input.sessionDates, current);
+    return this.transitionResult(
+      await this.repository.updateActive(id, {
+        description: input.description.trim(),
+        totalAmount: input.totalAmount.amount,
+        sessionDates: [...input.sessionDates].sort(),
+        today: this.clock.today(),
+      }),
+    );
   }
 
   async cancel(id: string): Promise<ServicePlan> {
     return this.transitionResult(
-      await this.repository.transition(id, 'cancel'),
+      await this.repository.transition(id, 'cancel', this.clock.today()),
     );
   }
 
   async archive(id: string): Promise<ServicePlan> {
     return this.transitionResult(
-      await this.repository.transition(id, 'archive'),
+      await this.repository.transition(id, 'archive', this.clock.today()),
     );
   }
 
@@ -132,38 +136,59 @@ export class ServicePlansService implements CurrentServicePlanQuery {
     }
   }
 
-  private validateDates(startDate: string, finalMonth: string | null): void {
+  private validateCreationDate(startDate: string, today: string): void {
     if (!isCalendarDate(startDate)) {
       throw new ServicePlanValidationException(
         'startDate',
         'Invalid start date.',
       );
     }
-    if (finalMonth !== null) {
-      if (!isYearMonth(finalMonth)) {
-        throw new ServicePlanValidationException(
-          'endMonth',
-          'Invalid end month.',
-        );
-      }
-      if (finalMonth < startDate.slice(0, 7)) {
-        throw new ServicePlanValidationException(
-          'endMonth',
-          'End month cannot precede the start month.',
-        );
-      }
+    const month = referenceMonth(today);
+    const finalDay = lastDayOfMonth(today);
+    if (
+      referenceMonth(startDate) !== month ||
+      startDate >= finalDay ||
+      today === finalDay
+    ) {
+      throw new ServicePlanValidationException(
+        'startDate',
+        'Start date must be in the current month before its last day.',
+      );
+    }
+  }
+
+  private validateSessions(
+    sessionDates: string[],
+    plan: ServicePlanRecord,
+  ): void {
+    if (new Set(sessionDates).size !== sessionDates.length) {
+      throw new ServicePlanValidationException(
+        'sessionDates',
+        'Session dates must be unique.',
+      );
+    }
+    if (
+      sessionDates.some(
+        (date) =>
+          !isCalendarDate(date) || date < plan.startDate || date > plan.endDate,
+      )
+    ) {
+      throw new ServicePlanValidationException(
+        'sessionDates',
+        'Session dates must be within the service plan dates.',
+      );
     }
   }
 
   private transitionResult(
-    result: 'missing' | 'conflict' | ServicePlanEntity,
+    result: 'missing' | 'conflict' | ServicePlanRecord,
   ): ServicePlan {
     if (result === 'missing') throw new ServicePlanNotFoundException();
     if (result === 'conflict') throw new ServicePlanStateConflictException();
     return this.map(result);
   }
 
-  private map(plan: ServicePlanEntity): ServicePlan {
+  private map(plan: ServicePlanRecord): ServicePlan {
     return {
       id: plan.id,
       childId: plan.childId,
@@ -171,12 +196,9 @@ export class ServicePlansService implements CurrentServicePlanQuery {
       status: plan.status,
       startDate: plan.startDate,
       endDate: plan.endDate,
-      plannedSessions: plan.plannedSessions,
-      defaultMonthlyAmount: {
-        amount: plan.defaultMonthlyAmount,
-        currency: 'BRL',
-      },
-      dueDay: plan.dueDay,
+      totalAmount: { amount: plan.totalAmount, currency: 'BRL' },
+      sessionDates: plan.sessionDates,
+      effectiveSessions: plan.sessionDates.length,
     };
   }
 

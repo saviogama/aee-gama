@@ -3,7 +3,11 @@ export type SchedulerEnvironment = {
   CRON_SECRET: string;
 };
 
-export type MaterializationResult = { created: number; ended: number };
+export type ClosingResult = {
+  chargesCreated: number;
+  plansEnded: number;
+  plansEndedWithoutCharge: number;
+};
 
 type SchedulerDependencies = {
   fetch: typeof fetch;
@@ -14,7 +18,7 @@ type SchedulerDependencies = {
   ) => Promise<Response>;
 };
 
-const ENDPOINT = '/api/internal/jobs/materialize-service-plans';
+const ENDPOINT = '/api/internal/jobs/close-service-plans';
 const TRANSIENT_STATUSES = new Set([408, 425, 429, 502, 503, 504]);
 const RETRY_DELAYS_MS = [5_000, 15_000];
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -63,26 +67,33 @@ function schedulerSecret(value: string): string {
   return value;
 }
 
-function materializationResult(value: unknown): MaterializationResult {
-  const result = value as Partial<MaterializationResult> | null;
+function closingResult(value: unknown): ClosingResult {
+  const result = value as Partial<ClosingResult> | null;
   if (
     !result ||
-    !Number.isInteger(result.created) ||
-    !Number.isInteger(result.ended) ||
-    typeof result.created !== 'number' ||
-    typeof result.ended !== 'number' ||
-    result.created < 0 ||
-    result.ended < 0
+    !Number.isInteger(result.chargesCreated) ||
+    !Number.isInteger(result.plansEnded) ||
+    !Number.isInteger(result.plansEndedWithoutCharge) ||
+    typeof result.chargesCreated !== 'number' ||
+    typeof result.plansEnded !== 'number' ||
+    typeof result.plansEndedWithoutCharge !== 'number' ||
+    result.chargesCreated < 0 ||
+    result.plansEnded < 0 ||
+    result.plansEndedWithoutCharge < 0
   ) {
-    throw new Error('Invalid materialization response');
+    throw new Error('Invalid closing response');
   }
-  return { created: result.created, ended: result.ended };
+  return {
+    chargesCreated: result.chargesCreated,
+    plansEnded: result.plansEnded,
+    plansEndedWithoutCharge: result.plansEndedWithoutCharge,
+  };
 }
 
 export async function runScheduledJob(
   environment: SchedulerEnvironment,
   dependencies: SchedulerDependencies = defaults,
-): Promise<MaterializationResult> {
+): Promise<ClosingResult> {
   const target = new URL(ENDPOINT, backendOrigin(environment.BACKEND_ORIGIN));
   const secret = schedulerSecret(environment.CRON_SECRET);
 
@@ -108,7 +119,7 @@ export async function runScheduledJob(
     }
 
     if (response.status === 200) {
-      return materializationResult(await response.json());
+      return closingResult(await response.json());
     }
     if (!TRANSIENT_STATUSES.has(response.status) || attempt === 2) {
       throw new Error(
@@ -128,12 +139,12 @@ export async function handleScheduled(
   try {
     const result = await runScheduledJob(environment, dependencies);
     console.log(
-      JSON.stringify({ event: 'materialization_completed', ...result }),
+      JSON.stringify({ event: 'service_plan_closing_completed', ...result }),
     );
   } catch (error) {
     console.error(
       JSON.stringify({
-        event: 'materialization_failed',
+        event: 'service_plan_closing_failed',
         message: error instanceof Error ? error.message : 'Unknown failure',
       }),
     );

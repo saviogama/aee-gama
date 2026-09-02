@@ -2,7 +2,7 @@ import type { components, operations } from './generated/schema';
 import { parseCanonicalOpenApi } from './canonical-open-api';
 
 describe('canonical service-plan contract', () => {
-  it('defines the seven approved operations and responses', () => {
+  it('defines the plan and closing operations and responses', () => {
     const contract = parseCanonicalOpenApi();
     const expected = [
       [
@@ -47,6 +47,12 @@ describe('canonical service-plan contract', () => {
         'archiveServicePlan',
         ['200', '401', '404', '409', '500'],
       ],
+      [
+        '/internal/jobs/close-service-plans',
+        'post',
+        'closeServicePlans',
+        ['200', '401', '500'],
+      ],
     ] as const;
     for (const [path, method, operationId, statuses] of expected) {
       const operation = contract.paths[path]?.[method];
@@ -56,22 +62,19 @@ describe('canonical service-plan contract', () => {
     }
   });
 
-  it('uses generated transport types with immutable start date on update', () => {
+  it('uses generated transport types with dated sessions on update', () => {
     const input: components['schemas']['ServicePlanInput'] = {
       description: 'AEE',
-      startDate: '2026-01-31',
-      endMonth: '2026-02',
-      plannedSessions: 4,
-      defaultMonthlyAmount: { amount: '850.00', currency: 'BRL' },
+      startDate: '2026-09-01',
     };
     const update: components['schemas']['ServicePlanUpdateInput'] = {
       description: 'AEE updated',
-      endMonth: null,
-      plannedSessions: 5,
-      defaultMonthlyAmount: { amount: '900.00', currency: 'BRL' },
+      totalAmount: { amount: '900.00', currency: 'BRL' },
+      sessionDates: ['2026-09-15'],
     };
     const operation: keyof operations = 'updateServicePlan';
     expect({ input, update, operation }).toBeDefined();
     expect(update).not.toHaveProperty('startDate');
+    expect(input).not.toHaveProperty('totalAmount');
   });
 });

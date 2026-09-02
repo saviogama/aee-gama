@@ -152,7 +152,7 @@ shell history.
 
 To validate the deployed trigger without waiting for the daily schedule,
 temporarily change the cron to `* * * * *`, deploy, and run
-`npx wrangler tail --format pretty`. Confirm a `materialization_completed` log,
+`npx wrangler tail --format pretty`. Confirm a `service_plan_closing_completed` log,
 then immediately restore `15 6 * * *` and deploy again. Never commit or leave
 the per-minute trigger deployed. Logs must not contain secrets or response-body
 data.
@@ -170,7 +170,7 @@ Run these checks through the public Pages origin unless noted otherwise:
 5. Open an authenticated administration page and a public history page.
 6. Open a receipt page and download its PDF; verify filename, content type, and
    contents.
-7. Confirm `/api/internal/jobs/materialize-service-plans` through Pages returns
+7. Confirm `/api/internal/jobs/close-service-plans` through Pages returns
    `404` without invoking the backend.
 8. Exercise the Worker with the temporary per-minute trigger documented above,
    confirm a successful log, restore the daily trigger, then verify that a

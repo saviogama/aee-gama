@@ -25,13 +25,12 @@ import { CreatePaymentsReceipts1786420800000 } from '../database/migrations/1786
 import { AddPublicHistoryLookups1786507200000 } from '../database/migrations/1786507200000-add-public-history-lookups';
 import { DropReceiptArtifacts1786593600000 } from '../database/migrations/1786593600000-drop-receipt-artifacts';
 import { SimplifyReceiptIssuer1786680000000 } from '../database/migrations/1786680000000-simplify-receipt-issuer';
+import { CalendarMonthServicePlans1788249600000 } from '../database/migrations/1788249600000-calendar-month-service-plans';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
 import { ContractSecurityService } from '../http/security/contract-security.service';
 import { MonthlyChargeClock } from '../monthly-charges/application/monthly-charge-clock';
 import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
-import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
-import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
 import { PaymentEntity } from '../payments/infrastructure/payment.entity';
 import { ReceiptEntity } from '../receipts/infrastructure/receipt.entity';
 import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
@@ -93,7 +92,7 @@ describe('public child history with PostgreSQL', () => {
 
   beforeEach(async () => {
     await database.query(
-      'TRUNCATE TABLE "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
+      'TRUNCATE TABLE "receipts", "payments", "monthly_charges", "service_plan_sessions", "service_plans", "public_links", "guardians", "children" CASCADE',
     );
   });
 
@@ -428,8 +427,8 @@ describe('public child history with PostgreSQL', () => {
     );
     await database.query(
       `INSERT INTO "service_plans"
-       ("id", "child_id", "description", "start_date", "due_day", "planned_sessions", "default_monthly_amount", "status")
-       VALUES ($1, $2, 'PLAN-PRIVATE-MARKER', '2026-01-01', 10, 4, 850, 'ACTIVE')`,
+       ("id", "child_id", "description", "start_date", "end_date", "total_amount", "status")
+       VALUES ($1, $2, 'PLAN-PRIVATE-MARKER', '2026-01-01', '2026-01-31', 850, 'ENDED')`,
       [planId, childId],
     );
     return { childId, planId };
@@ -443,20 +442,28 @@ describe('public child history with PostgreSQL', () => {
     description: string,
     amount: string,
   ): Promise<{ chargeId: string }> {
-    const decisionId = randomUUID();
     const chargeId = randomUUID();
+    const planId = randomUUID();
     await database.query(
-      'INSERT INTO "monthly_service_decisions" ("id", "service_plan_id", "reference_month") VALUES ($1, $2, $3)',
-      [decisionId, owner.planId, referenceMonth],
+      `INSERT INTO "service_plans"
+       ("id", "child_id", "description", "start_date", "end_date", "total_amount", "status")
+       VALUES ($1, $2, $3, $4, $5, $6, 'ENDED')`,
+      [
+        planId,
+        owner.childId,
+        description,
+        `${referenceMonth}-01`,
+        dueDate,
+        amount,
+      ],
     );
     await database.query(
       `INSERT INTO "monthly_charges"
-       ("id", "decision_id", "service_plan_id", "child_id", "reference_month", "service_description", "planned_sessions", "effective_sessions", "total_amount", "due_date", "status")
-       VALUES ($1, $2, $3, $4, $5, $6, 4, 4, $7, $8, $9)`,
+       ("id", "service_plan_id", "child_id", "reference_month", "service_description", "effective_sessions", "total_amount", "due_date", "status")
+       VALUES ($1, $2, $3, $4, $5, 4, $6, $7, $8)`,
       [
         chargeId,
-        decisionId,
-        owner.planId,
+        planId,
         owner.childId,
         referenceMonth,
         description,
@@ -534,9 +541,7 @@ const allEntities = [
   GuardianEntity,
   PublicLinkEntity,
   ServicePlanEntity,
-  MonthlyDecisionEntity,
   MonthlyChargeEntity,
-  MonthlyPauseEntity,
   PaymentEntity,
   ReceiptEntity,
 ];
@@ -552,6 +557,7 @@ const allMigrations = [
   AddPublicHistoryLookups1786507200000,
   DropReceiptArtifacts1786593600000,
   SimplifyReceiptIssuer1786680000000,
+  CalendarMonthServicePlans1788249600000,
 ];
 
 async function prepareTestDatabase(): Promise<string> {
@@ -578,8 +584,9 @@ async function prepareTestDatabase(): Promise<string> {
       'SELECT 1 FROM pg_database WHERE datname = $1',
       [databaseName],
     )) as unknown[];
-    if (existing.length === 0)
-      await admin.query(`CREATE DATABASE "${databaseName}"`);
+    if (existing.length > 0)
+      await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE "${databaseName}"`);
   } finally {
     await admin.destroy();
   }

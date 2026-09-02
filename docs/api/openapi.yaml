@@ -432,7 +432,7 @@ paths:
               $ref: "#/components/schemas/ServicePlanUpdateInput"
       responses:
         "200":
-          description: Service plan updated for future months
+          description: Service plan updated before month-end
           content:
             application/json:
               schema:
@@ -492,99 +492,19 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /internal/jobs/materialize-service-plans:
+  /internal/jobs/close-service-plans:
     post:
       tags: [Service Plans]
-      operationId: materializeFixedEndServicePlans
+      operationId: closeServicePlans
       security:
         - cronSecret: []
       responses:
         "200":
-          description: Fixed-end service plans materialized
+          description: Expired service plans closed
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ServicePlanMaterializationResult"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
-  /monthly-confirmations:
-    get:
-      tags: [Monthly Charges]
-      operationId: listPendingMonthlyConfirmations
-      parameters:
-        - $ref: "#/components/parameters/ReferenceMonth"
-      responses:
-        "200":
-          description: Open-ended service plans awaiting a monthly decision
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/PendingMonthlyConfirmation"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
-  /service-plans/{servicePlanId}/monthly-confirmations:
-    post:
-      tags: [Monthly Charges]
-      operationId: confirmMonthlyService
-      parameters:
-        - $ref: "#/components/parameters/ServicePlanId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MonthlyConfirmationInput"
-      responses:
-        "201":
-          description: Monthly charge created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MonthlyCharge"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
-  /service-plans/{servicePlanId}/monthly-pauses:
-    post:
-      tags: [Monthly Charges]
-      operationId: pauseMonthlyService
-      parameters:
-        - $ref: "#/components/parameters/ServicePlanId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MonthlyPauseInput"
-      responses:
-        "201":
-          description: Monthly pause recorded
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MonthlyPause"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
+                $ref: "#/components/schemas/ServicePlanClosingResult"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -650,33 +570,6 @@ paths:
                 $ref: "#/components/schemas/MonthlyCharge"
         "404":
           $ref: "#/components/responses/NotFound"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
-    patch:
-      tags: [Monthly Charges]
-      operationId: updateMonthlyCharge
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MonthlyChargeUpdate"
-      responses:
-        "200":
-          description: Updated monthly charge
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MonthlyCharge"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-        "422":
-          $ref: "#/components/responses/ValidationError"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -976,15 +869,18 @@ components:
           type: string
           const: ok
 
-    ServicePlanMaterializationResult:
+    ServicePlanClosingResult:
       type: object
       additionalProperties: false
-      required: [created, ended]
+      required: [chargesCreated, plansEnded, plansEndedWithoutCharge]
       properties:
-        created:
+        chargesCreated:
           type: integer
           minimum: 0
-        ended:
+        plansEnded:
+          type: integer
+          minimum: 0
+        plansEndedWithoutCharge:
           type: integer
           minimum: 0
 
@@ -1139,11 +1035,7 @@ components:
     ServicePlanInput:
       type: object
       additionalProperties: false
-      required:
-        - description
-        - startDate
-        - plannedSessions
-        - defaultMonthlyAmount
+      required: [description, startDate]
       properties:
         description:
           type: string
@@ -1151,43 +1043,25 @@ components:
         startDate:
           type: string
           format: date
-        endMonth:
-          anyOf:
-            - $ref: "#/components/schemas/YearMonth"
-            - type: "null"
-          description: |
-            Optional final month. The backend derives the final date using the
-            start-day anchor or the month's last valid day.
-        plannedSessions:
-          type: integer
-          minimum: 1
-        defaultMonthlyAmount:
-          $ref: "#/components/schemas/ServicePlanAmount"
+          description: Current Sao Paulo business month, first through penultimate day.
 
     ServicePlanUpdateInput:
       type: object
       additionalProperties: false
-      required:
-        - description
-        - plannedSessions
-        - defaultMonthlyAmount
+      required: [description, totalAmount, sessionDates]
       properties:
         description:
           type: string
           minLength: 1
-        endMonth:
-          anyOf:
-            - $ref: "#/components/schemas/YearMonth"
-            - type: "null"
-          description: |
-            Optional final month. It must not precede the immutable start month.
-            The backend derives the final date using the start-day anchor or the
-            month's last valid day.
-        plannedSessions:
-          type: integer
-          minimum: 1
-        defaultMonthlyAmount:
-          $ref: "#/components/schemas/ServicePlanAmount"
+        totalAmount:
+          $ref: "#/components/schemas/NonNegativeAmount"
+        sessionDates:
+          type: array
+          uniqueItems: true
+          maxItems: 31
+          items:
+            type: string
+            format: date
 
     ServicePlanSummary:
       type: object
@@ -1208,9 +1082,10 @@ components:
           required:
             - childId
             - startDate
-            - plannedSessions
-            - defaultMonthlyAmount
-            - dueDay
+            - endDate
+            - totalAmount
+            - sessionDates
+            - effectiveSessions
           properties:
             childId:
               type: string
@@ -1219,19 +1094,20 @@ components:
               type: string
               format: date
             endDate:
-              anyOf:
-                - type: string
-                  format: date
-                - type: "null"
-            plannedSessions:
-              type: integer
-              minimum: 1
-            defaultMonthlyAmount:
+              type: string
+              format: date
+            totalAmount:
               $ref: "#/components/schemas/Money"
-            dueDay:
+            sessionDates:
+              type: array
+              uniqueItems: true
+              maxItems: 31
+              items:
+                type: string
+                format: date
+            effectiveSessions:
               type: integer
-              minimum: 1
-              maximum: 31
+              minimum: 0
 
     ServicePlanPage:
       allOf:
@@ -1244,7 +1120,7 @@ components:
               items:
                 $ref: "#/components/schemas/ServicePlan"
 
-    ServicePlanAmount:
+    PositiveAmount:
       type: object
       additionalProperties: false
       required: [amount, currency]
@@ -1253,6 +1129,19 @@ components:
           type: string
           pattern: '^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$'
           description: Positive BRL amount with exactly two decimal places.
+        currency:
+          type: string
+          const: BRL
+
+    NonNegativeAmount:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount:
+          type: string
+          pattern: '^(?:0|[1-9]\d*)\.\d{2}$'
+          description: Nonnegative BRL amount with exactly two decimal places.
         currency:
           type: string
           const: BRL
@@ -1306,7 +1195,6 @@ components:
           required:
             - servicePlanId
             - serviceDescription
-            - plannedSessions
             - effectiveSessions
           properties:
             servicePlanId:
@@ -1314,9 +1202,6 @@ components:
               format: uuid
             serviceDescription:
               type: string
-            plannedSessions:
-              type: integer
-              minimum: 1
             effectiveSessions:
               type: integer
               minimum: 1
@@ -1329,17 +1214,6 @@ components:
                 - $ref: "#/components/schemas/ReceiptSummary"
                 - type: "null"
 
-    MonthlyChargeUpdate:
-      type: object
-      additionalProperties: false
-      minProperties: 1
-      properties:
-        effectiveSessions:
-          type: integer
-          minimum: 1
-        totalAmount:
-          $ref: "#/components/schemas/ServicePlanAmount"
-
     MonthlyChargePage:
       allOf:
         - $ref: "#/components/schemas/PageMetadata"
@@ -1350,85 +1224,6 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/MonthlyChargeSummary"
-
-    PendingMonthlyConfirmation:
-      type: object
-      required:
-        - servicePlanId
-        - childId
-        - childName
-        - serviceDescription
-        - referenceMonth
-        - suggestedSessions
-        - suggestedAmount
-      properties:
-        servicePlanId:
-          type: string
-          format: uuid
-        childId:
-          type: string
-          format: uuid
-        childName:
-          type: string
-        serviceDescription:
-          type: string
-        referenceMonth:
-          $ref: "#/components/schemas/YearMonth"
-        suggestedSessions:
-          type: integer
-          minimum: 1
-        suggestedAmount:
-          $ref: "#/components/schemas/Money"
-        previousServicedMonth:
-          anyOf:
-            - $ref: "#/components/schemas/YearMonth"
-            - type: "null"
-
-    MonthlyConfirmationInput:
-      type: object
-      additionalProperties: false
-      required: [referenceMonth, effectiveSessions, totalAmount]
-      properties:
-        referenceMonth:
-          $ref: "#/components/schemas/YearMonth"
-        effectiveSessions:
-          type: integer
-          minimum: 1
-        totalAmount:
-          $ref: "#/components/schemas/ServicePlanAmount"
-
-    MonthlyPauseInput:
-      type: object
-      additionalProperties: false
-      required: [referenceMonth]
-      properties:
-        referenceMonth:
-          $ref: "#/components/schemas/YearMonth"
-        reason:
-          anyOf:
-            - type: string
-              maxLength: 500
-            - type: "null"
-
-    MonthlyPause:
-      type: object
-      required: [id, servicePlanId, referenceMonth, createdAt]
-      properties:
-        id:
-          type: string
-          format: uuid
-        servicePlanId:
-          type: string
-          format: uuid
-        referenceMonth:
-          $ref: "#/components/schemas/YearMonth"
-        reason:
-          anyOf:
-            - type: string
-            - type: "null"
-        createdAt:
-          type: string
-          format: date-time
 
     PaymentInput:
       type: object
@@ -1540,7 +1335,6 @@ components:
         - openCharges
         - overdueCharges
         - paidChargesForMonth
-        - pendingMonthlyConfirmations
       properties:
         month:
           $ref: "#/components/schemas/YearMonth"
@@ -1569,9 +1363,6 @@ components:
           type: integer
           minimum: 0
           description: Charges for the selected reference month that are already paid
-        pendingMonthlyConfirmations:
-          type: integer
-          minimum: 0
 
     PublicChildHistory:
       type: object

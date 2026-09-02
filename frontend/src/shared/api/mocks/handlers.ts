@@ -9,7 +9,16 @@ import type {
 } from '@/domains/auth/types/auth';
 
 type Charge = components['schemas']['MonthlyCharge'];
-type Pending = components['schemas']['PendingMonthlyConfirmation'];
+type Pending = {
+  servicePlanId: string;
+  childId: string;
+  childName: string;
+  serviceDescription: string;
+  referenceMonth: string;
+  suggestedSessions: number;
+  suggestedAmount: components['schemas']['Money'];
+  previousServicedMonth: string;
+};
 type Summary = components['schemas']['DashboardSummary'];
 type Page = components['schemas']['MonthlyChargePage'];
 type Child = components['schemas']['ChildDetails'];
@@ -17,11 +26,23 @@ type ChildInput = components['schemas']['ChildInput'];
 type ServicePlan = components['schemas']['ServicePlan'];
 type ServicePlanInput = components['schemas']['ServicePlanInput'];
 type ServicePlanUpdateInput = components['schemas']['ServicePlanUpdateInput'];
+type LegacyServicePlanBody = Partial<
+  ServicePlanInput & ServicePlanUpdateInput
+> & {
+  plannedSessions?: number;
+  defaultMonthlyAmount?: components['schemas']['Money'];
+};
 type ServicePlanPage = components['schemas']['ServicePlanPage'];
-type MonthlyConfirmationInput =
-  components['schemas']['MonthlyConfirmationInput'];
-type MonthlyPauseInput = components['schemas']['MonthlyPauseInput'];
-type MonthlyChargeUpdate = components['schemas']['MonthlyChargeUpdate'];
+type MonthlyConfirmationInput = {
+  referenceMonth: string;
+  effectiveSessions: number;
+  totalAmount: components['schemas']['Money'];
+};
+type MonthlyPauseInput = { referenceMonth: string; reason?: string | null };
+type MonthlyChargeUpdate = {
+  effectiveSessions: number;
+  totalAmount: components['schemas']['Money'];
+};
 type PaymentInput = components['schemas']['PaymentInput'];
 type PaymentConfirmation = components['schemas']['PaymentConfirmation'];
 type Receipt = components['schemas']['Receipt'];
@@ -176,11 +197,10 @@ function childPage(items: Child[], pageNumber: number, size: number) {
 }
 
 function monthEndDate(startDate: string, endMonth: string | null | undefined) {
-  if (!endMonth) return null;
-  const day = Number(startDate.slice(-2));
-  const [year, month] = endMonth.split('-').map(Number);
+  const selectedMonth = endMonth ?? startDate.slice(0, 7);
+  const [year, month] = selectedMonth.split('-').map(Number);
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return `${endMonth}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+  return `${selectedMonth}-${String(lastDay).padStart(2, '0')}`;
 }
 
 function dueDate(startDate: string, referenceMonth: string) {
@@ -209,9 +229,9 @@ function planFixture(input: {
     status: input.status,
     startDate: input.startDate,
     endDate: monthEndDate(input.startDate, input.endMonth),
-    plannedSessions: input.plannedSessions,
-    defaultMonthlyAmount: money(input.amount),
-    dueDay: Number(input.startDate.slice(-2)),
+    totalAmount: money(input.amount),
+    sessionDates: [],
+    effectiveSessions: 0,
   };
 }
 
@@ -287,9 +307,7 @@ function servicePlanPage(
   };
 }
 
-function invalidServicePlanResponse(
-  body: Partial<ServicePlanInput | ServicePlanUpdateInput>,
-) {
+function invalidServicePlanResponse(body: LegacyServicePlanBody) {
   const fieldErrors = [
     !body.description?.trim() && {
       field: 'description',
@@ -440,7 +458,6 @@ function seedCharges() {
       overdue: true,
       servicePlanId: '00000000-0000-0000-0000-000000000021',
       serviceDescription: 'Atendimento pedagógico',
-      plannedSessions: 4,
       effectiveSessions: 4,
       payment: null,
       receipt: null,
@@ -456,7 +473,6 @@ function seedCharges() {
       overdue: false,
       servicePlanId: '00000000-0000-0000-0000-000000000022',
       serviceDescription: 'Acompanhamento escolar',
-      plannedSessions: 4,
       effectiveSessions: 4,
       payment: null,
       receipt: null,
@@ -473,7 +489,6 @@ function seedCharges() {
       paidOn: '2026-08-02',
       servicePlanId: '00000000-0000-0000-0000-000000000023',
       serviceDescription: 'Atendimento clínico',
-      plannedSessions: 4,
       effectiveSessions: 4,
       payment: {
         id: '00000000-0000-0000-0000-000000000031',
@@ -494,7 +509,6 @@ function seedCharges() {
       overdue: false,
       servicePlanId: '00000000-0000-0000-0000-000000000021',
       serviceDescription: 'Atendimento pedagógico',
-      plannedSessions: 4,
       effectiveSessions: 2,
       payment: null,
       receipt: null,
@@ -540,7 +554,6 @@ function summaryFor(month: string): Summary {
       openCharges: 0,
       overdueCharges: 0,
       paidChargesForMonth: 0,
-      pendingMonthlyConfirmations: 0,
     };
   return {
     month,
@@ -551,7 +564,6 @@ function summaryFor(month: string): Summary {
     openCharges: 2,
     overdueCharges: 1,
     paidChargesForMonth: 1,
-    pendingMonthlyConfirmations: pendingFor(month).length,
   };
 }
 
@@ -791,16 +803,7 @@ export const handlers = [
           code: 'NOT_FOUND',
         });
       const body = (await request.json()) as ServicePlanInput;
-      if (
-        !body.description?.trim() ||
-        !body.startDate?.trim() ||
-        !body.plannedSessions ||
-        body.plannedSessions < 1 ||
-        !/^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/.test(
-          body.defaultMonthlyAmount?.amount ?? '',
-        ) ||
-        (body.endMonth && body.endMonth < body.startDate.slice(0, 7))
-      )
+      if (!body.description?.trim() || !body.startDate?.trim())
         return invalidServicePlanResponse(body);
       if (
         servicePlans.some(
@@ -819,9 +822,9 @@ export const handlers = [
         description: body.description.trim(),
         status: 'ACTIVE',
         startDate: body.startDate.trim(),
-        endMonth: body.endMonth ?? null,
-        plannedSessions: body.plannedSessions,
-        amount: body.defaultMonthlyAmount.amount,
+        endMonth: body.startDate.slice(0, 7),
+        plannedSessions: 0,
+        amount: '0.00',
       });
       servicePlans.push(plan);
       child.currentServicePlan = {
@@ -829,23 +832,6 @@ export const handlers = [
         description: plan.description,
         status: plan.status,
       };
-      const referenceMonth = plan.startDate.slice(0, 7);
-      charges.push({
-        id: `00000000-0000-0000-0000-${String(charges.length + 99).padStart(12, '0')}`,
-        childId: child.id,
-        childName: child.name,
-        referenceMonth,
-        totalAmount: plan.defaultMonthlyAmount,
-        dueDate: dueDate(plan.startDate, referenceMonth),
-        status: 'OPEN',
-        overdue: false,
-        servicePlanId: plan.id,
-        serviceDescription: plan.description,
-        plannedSessions: plan.plannedSessions,
-        effectiveSessions: plan.plannedSessions,
-        payment: null,
-        receipt: null,
-      });
       return HttpResponse.json(plan, { status: 201 });
     },
   ),
@@ -886,12 +872,7 @@ export const handlers = [
       const body = (await request.json()) as ServicePlanUpdateInput;
       if (
         !body.description?.trim() ||
-        !body.plannedSessions ||
-        body.plannedSessions < 1 ||
-        !/^(?:[1-9]\d*\.\d{2}|0\.(?:\d[1-9]|[1-9]\d))$/.test(
-          body.defaultMonthlyAmount?.amount ?? '',
-        ) ||
-        (body.endMonth && body.endMonth < plan.startDate.slice(0, 7))
+        !/^\d+\.\d{2}$/.test(body.totalAmount.amount)
       )
         return invalidServicePlanResponse(body);
       if (plan.status !== 'ACTIVE')
@@ -901,9 +882,9 @@ export const handlers = [
           code: 'STATE_CONFLICT',
         });
       plan.description = body.description.trim();
-      plan.endDate = monthEndDate(plan.startDate, body.endMonth ?? null);
-      plan.plannedSessions = body.plannedSessions;
-      plan.defaultMonthlyAmount = body.defaultMonthlyAmount;
+      plan.totalAmount = body.totalAmount;
+      plan.sessionDates = [...body.sessionDates];
+      plan.effectiveSessions = body.sessionDates.length;
       const child = children.find((item) => item.id === plan.childId);
       if (child?.currentServicePlan) {
         child.currentServicePlan = {
@@ -1176,7 +1157,6 @@ export const handlers = [
         overdue: false,
         servicePlanId,
         serviceDescription: plan.description,
-        plannedSessions: plan.plannedSessions,
         effectiveSessions: body.effectiveSessions,
         payment: null,
         receipt: null,

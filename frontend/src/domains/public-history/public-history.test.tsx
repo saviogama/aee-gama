@@ -60,7 +60,7 @@ describe('public child history workflows', () => {
       screen.getByText('Nenhum pagamento registrado.'),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/não recebe nem processa pagamentos/i),
+      screen.getByText(/registro somente para consulta/i),
     ).toBeInTheDocument();
     expect(refresh).not.toHaveBeenCalled();
     expect(authorizationHeaders).toEqual([null]);

@@ -1,15 +1,8 @@
 import { Link } from 'react-router';
 import { useDashboardData, useDashboardMonth } from '../hooks/use-dashboard';
 import { formatDate, formatMoney, formatMonth } from '../utils/month';
-import {
-  trendDelta,
-  trendDirection,
-  trendPolyline,
-} from '../utils/trend';
-import type {
-  MonthlyChargeSummary,
-  PendingMonthlyConfirmation,
-} from '../types/dashboard';
+import { trendDelta, trendDirection, trendPolyline } from '../utils/trend';
+import type { MonthlyChargeSummary } from '../types/dashboard';
 
 function ErrorState({ onRetry }: { onRetry: () => void }) {
   return (
@@ -69,31 +62,6 @@ function ChargeLink({
       </div>
       <p className="mt-1 text-sm text-slate-500">
         Vencimento: {formatDate(charge.dueDate)}
-      </p>
-    </Link>
-  );
-}
-
-function PendingLink({
-  item,
-  month,
-}: {
-  item: PendingMonthlyConfirmation;
-  month: string;
-}) {
-  return (
-    <Link
-      to={`/admin/monthly-charges?month=${month}&servicePlanId=${item.servicePlanId}`}
-      className="block rounded-2xl border border-amber-200 bg-amber-50 p-4 transition hover:border-slate-900"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-semibold">{item.childName}</span>
-        <span className="text-sm text-slate-600">Decisão pendente</span>
-      </div>
-      <p className="mt-1 text-sm text-slate-600">{item.serviceDescription}</p>
-      <p className="mt-2 text-sm text-slate-500">
-        Sugestão: {item.suggestedSessions} sessões ·{' '}
-        {formatMoney(item.suggestedAmount)}
       </p>
     </Link>
   );
@@ -288,10 +256,7 @@ export function DashboardPage() {
                 label="Receita recebida no mês"
                 value={formatMoney(summary.receivedRevenue)}
               />
-              <Metric
-                label="Cobranças em aberto"
-                value={summary.openCharges}
-              />
+              <Metric label="Cobranças em aberto" value={summary.openCharges} />
               <Metric
                 label="Pagas no mês de referência"
                 value={summary.paidChargesForMonth}
@@ -378,35 +343,6 @@ export function DashboardPage() {
             </div>
           ) : (
             <EmptyState>Nenhum pagamento recebido neste mês.</EmptyState>
-          )}
-        </section>
-        <section aria-labelledby="pending-heading" className="space-y-3">
-          <SectionHeading
-            id="pending-heading"
-            count={
-              summary?.pendingMonthlyConfirmations ??
-              data.pending.data?.length ??
-              0
-            }
-          >
-            Confirmações pendentes
-          </SectionHeading>
-          {data.pending.isLoading ? (
-            <SectionSkeleton />
-          ) : data.pending.isError ? (
-            <ErrorState onRetry={() => void data.pending.refetch()} />
-          ) : data.pending.data?.length ? (
-            <div className="space-y-3">
-              {data.pending.data.map((item) => (
-                <PendingLink
-                  key={item.servicePlanId}
-                  item={item}
-                  month={month}
-                />
-              ))}
-            </div>
-          ) : (
-            <EmptyState>Nenhuma confirmação mensal pendente.</EmptyState>
           )}
         </section>
       </div>

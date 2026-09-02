@@ -1,21 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Not } from 'typeorm';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { MonthlyChargeMaterializer } from '../../monthly-charges/application/monthly-charge-materializer';
-import {
-  dueDate,
-  nextMonth,
-  referenceMonth,
-} from '../../time/business-calendar';
+import { dueDate, referenceMonth } from '../../time/business-calendar';
 import { ServicePlanEntity } from './service-plan.entity';
+import { ServicePlanSessionEntity } from './service-plan-session.entity';
+
+export type ServicePlanRecord = ServicePlanEntity & { sessionDates: string[] };
 
 export type PersistedPlanInput = {
   childId: string;
   description: string;
   startDate: string;
-  endDate: string | null;
-  plannedSessions: number;
-  defaultMonthlyAmount: string;
+  endDate: string;
 };
 
 @Injectable()
@@ -30,11 +27,11 @@ export class ServicePlansRepository {
     page: number;
     size: number;
     archived: boolean;
-  }): Promise<{ items: ServicePlanEntity[]; totalItems: number }> {
+  }): Promise<{ items: ServicePlanRecord[]; totalItems: number }> {
     const where = input.archived
       ? { childId: input.childId, status: 'ARCHIVED' as const }
       : { childId: input.childId, status: Not('ARCHIVED' as const) };
-    const [items, totalItems] = await this.dataSource
+    const [plans, totalItems] = await this.dataSource
       .getRepository(ServicePlanEntity)
       .findAndCount({
         where,
@@ -42,62 +39,83 @@ export class ServicePlansRepository {
         skip: input.page * input.size,
         take: input.size,
       });
-    return { items, totalItems };
+    return { items: await this.withSessions(plans), totalItems };
   }
 
-  findById(id: string): Promise<ServicePlanEntity | null> {
-    return this.dataSource.getRepository(ServicePlanEntity).findOneBy({ id });
+  async findById(id: string): Promise<ServicePlanRecord | null> {
+    const plan = await this.dataSource
+      .getRepository(ServicePlanEntity)
+      .findOneBy({ id });
+    return plan ? (await this.withSessions([plan]))[0]! : null;
   }
 
-  findCurrentForChild(childId: string): Promise<ServicePlanEntity | null> {
-    return this.dataSource.getRepository(ServicePlanEntity).findOneBy({
-      childId,
-      status: 'ACTIVE',
-    });
+  async findCurrentForChild(
+    childId: string,
+  ): Promise<ServicePlanRecord | null> {
+    const plan = await this.dataSource
+      .getRepository(ServicePlanEntity)
+      .findOneBy({ childId, status: 'ACTIVE' });
+    return plan ? (await this.withSessions([plan]))[0]! : null;
   }
 
-  create(input: PersistedPlanInput): Promise<ServicePlanEntity> {
+  create(input: PersistedPlanInput): Promise<ServicePlanRecord> {
     return this.dataSource.transaction(async (manager) => {
       const plan = await manager.getRepository(ServicePlanEntity).save({
         ...input,
-        dueDay: Number(input.startDate.slice(8, 10)),
+        totalAmount: '0.00',
         status: 'ACTIVE',
         canceledAt: null,
         endedAt: null,
         archivedAt: null,
       });
-      const month = referenceMonth(plan.startDate);
-      await this.materialize(manager, plan, month);
-      return plan;
+      return Object.assign(plan, { sessionDates: [] });
     });
   }
 
   updateActive(
     id: string,
-    input: Pick<
-      PersistedPlanInput,
-      'description' | 'endDate' | 'plannedSessions' | 'defaultMonthlyAmount'
-    >,
-  ): Promise<'missing' | 'conflict' | ServicePlanEntity> {
+    input: {
+      description: string;
+      totalAmount: string;
+      sessionDates: string[];
+      today: string;
+    },
+  ): Promise<'missing' | 'conflict' | ServicePlanRecord> {
     return this.dataSource.transaction(async (manager) => {
       const plan = await this.lock(manager, id);
       if (!plan) return 'missing';
-      if (plan.status !== 'ACTIVE') return 'conflict';
-      Object.assign(plan, input);
-      return manager.getRepository(ServicePlanEntity).save(plan);
+      if (plan.status !== 'ACTIVE' || input.today > plan.endDate) {
+        return 'conflict';
+      }
+      plan.description = input.description;
+      plan.totalAmount = input.totalAmount;
+      await manager.getRepository(ServicePlanEntity).save(plan);
+      await manager
+        .getRepository(ServicePlanSessionEntity)
+        .delete({ servicePlanId: id });
+      if (input.sessionDates.length > 0) {
+        await manager.getRepository(ServicePlanSessionEntity).insert(
+          input.sessionDates.map((sessionDate) => ({
+            servicePlanId: id,
+            sessionDate,
+          })),
+        );
+      }
+      return Object.assign(plan, { sessionDates: input.sessionDates });
     });
   }
 
   transition(
     id: string,
     action: 'cancel' | 'archive',
-  ): Promise<'missing' | 'conflict' | ServicePlanEntity> {
+    today: string,
+  ): Promise<'missing' | 'conflict' | ServicePlanRecord> {
     return this.dataSource.transaction(async (manager) => {
       const plan = await this.lock(manager, id);
       if (!plan) return 'missing';
       const now = new Date();
       if (action === 'cancel') {
-        if (plan.status !== 'ACTIVE') return 'conflict';
+        if (plan.status !== 'ACTIVE' || today > plan.endDate) return 'conflict';
         plan.status = 'CANCELED';
         plan.canceledAt = now;
       } else {
@@ -107,67 +125,89 @@ export class ServicePlansRepository {
         plan.status = 'ARCHIVED';
         plan.archivedAt = now;
       }
-      return manager.getRepository(ServicePlanEntity).save(plan);
+      await manager.getRepository(ServicePlanEntity).save(plan);
+      const sessions = await manager
+        .getRepository(ServicePlanSessionEntity)
+        .find({
+          where: { servicePlanId: id },
+          order: { sessionDate: 'ASC' },
+        });
+      return Object.assign(plan, {
+        sessionDates: sessions.map((session) => session.sessionDate),
+      });
     });
   }
 
-  async materializeFixedEnd(reference: string): Promise<{
-    created: number;
-    ended: number;
+  async closeExpired(today: string): Promise<{
+    chargesCreated: number;
+    plansEnded: number;
+    plansEndedWithoutCharge: number;
   }> {
     const candidates = await this.dataSource
       .getRepository(ServicePlanEntity)
-      .find({
-        where: { status: 'ACTIVE' },
-        order: { id: 'ASC' },
-      });
-    let created = 0;
-    let ended = 0;
-    for (const candidate of candidates.filter(
-      (plan) => plan.endDate !== null,
-    )) {
+      .createQueryBuilder('plan')
+      .where('plan.status = :status', { status: 'ACTIVE' })
+      .andWhere('plan.end_date < :today', { today })
+      .orderBy('plan.id', 'ASC')
+      .getMany();
+    let chargesCreated = 0;
+    let plansEnded = 0;
+    let plansEndedWithoutCharge = 0;
+    for (const candidate of candidates) {
       const result = await this.dataSource.transaction(async (manager) => {
         const plan = await this.lock(manager, candidate.id);
-        if (!plan || plan.status !== 'ACTIVE' || !plan.endDate) {
-          return { created: 0, ended: 0 };
+        if (!plan || plan.status !== 'ACTIVE' || plan.endDate >= today) {
+          return { charge: false, ended: false };
         }
-        const start = referenceMonth(plan.startDate);
-        const final = referenceMonth(plan.endDate);
-        if (reference < start) return { created: 0, ended: 0 };
-        const through = reference < final ? reference : final;
-        let count = 0;
-        for (let month = start; month <= through; month = nextMonth(month)) {
-          if ((await this.materialize(manager, plan, month)) === 'created')
-            count += 1;
+        const effectiveSessions = await manager
+          .getRepository(ServicePlanSessionEntity)
+          .count({ where: { servicePlanId: plan.id } });
+        let charge = false;
+        if (effectiveSessions > 0 && Number(plan.totalAmount) > 0) {
+          const month = referenceMonth(plan.startDate);
+          charge =
+            (await this.charges.materialize(manager, {
+              servicePlanId: plan.id,
+              childId: plan.childId,
+              referenceMonth: month,
+              serviceDescription: plan.description,
+              effectiveSessions,
+              totalAmount: plan.totalAmount,
+              dueDate: dueDate(month),
+            })) === 'created';
         }
-        if (reference > final) {
-          plan.status = 'ENDED';
-          plan.endedAt = new Date();
-          await manager.getRepository(ServicePlanEntity).save(plan);
-          return { created: count, ended: 1 };
-        }
-        return { created: count, ended: 0 };
+        plan.status = 'ENDED';
+        plan.endedAt = new Date();
+        await manager.getRepository(ServicePlanEntity).save(plan);
+        return { charge, ended: true };
       });
-      created += result.created;
-      ended += result.ended;
+      if (!result.ended) continue;
+      plansEnded += 1;
+      if (result.charge) chargesCreated += 1;
+      else plansEndedWithoutCharge += 1;
     }
-    return { created, ended };
+    return { chargesCreated, plansEnded, plansEndedWithoutCharge };
   }
 
-  private materialize(
-    manager: EntityManager,
-    plan: ServicePlanEntity,
-    month: string,
-  ): Promise<'created' | 'existing'> {
-    return this.charges.materialize(manager, {
-      servicePlanId: plan.id,
-      childId: plan.childId,
-      referenceMonth: month,
-      serviceDescription: plan.description,
-      plannedSessions: plan.plannedSessions,
-      totalAmount: plan.defaultMonthlyAmount,
-      dueDate: dueDate(month, plan.dueDay),
-    });
+  private async withSessions(
+    plans: ServicePlanEntity[],
+  ): Promise<ServicePlanRecord[]> {
+    if (plans.length === 0) return [];
+    const sessions = await this.dataSource
+      .getRepository(ServicePlanSessionEntity)
+      .find({
+        where: { servicePlanId: In(plans.map((plan) => plan.id)) },
+        order: { sessionDate: 'ASC' },
+      });
+    const byPlan = new Map<string, string[]>();
+    for (const session of sessions) {
+      const dates = byPlan.get(session.servicePlanId) ?? [];
+      dates.push(session.sessionDate);
+      byPlan.set(session.servicePlanId, dates);
+    }
+    return plans.map((plan) =>
+      Object.assign(plan, { sessionDates: byPlan.get(plan.id) ?? [] }),
+    );
   }
 
   private lock(

@@ -30,17 +30,7 @@ describe('dashboard', () => {
     expect(
       screen.getByText('Alta de 1 em relação ao mês anterior'),
     ).toHaveClass('text-emerald-700');
-    expect(
-      screen.getByRole('heading', { name: 'Confirmações pendentes' }),
-    ).toBeInTheDocument();
     expect(screen.getByLabelText('1 cobranças vencidas')).toBeInTheDocument();
-    expect(
-      screen.getByLabelText('1 confirmações pendentes'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Davi Costa/ })).toHaveAttribute(
-      'href',
-      expect.stringContaining('servicePlanId='),
-    );
     expect(screen.getByRole('link', { name: /Ana Souza/ })).toHaveAttribute(
       'href',
       expect.stringContaining('/admin/monthly-charges/'),
@@ -60,19 +50,12 @@ describe('dashboard', () => {
     const payments = screen.getByRole('heading', {
       name: 'Pagamentos recentes',
     });
-    const pending = screen.getByRole('heading', {
-      name: 'Confirmações pendentes',
-    });
     expect(
       upcoming.compareDocumentPosition(overdue) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       overdue.compareDocumentPosition(payments) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      payments.compareDocumentPosition(pending) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -88,9 +71,6 @@ describe('dashboard', () => {
     renderDashboard('/admin?month=2026-01');
     expect(
       await screen.findByText('Nenhuma cobrança vencida neste mês.'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Nenhuma confirmação mensal pendente.'),
     ).toBeInTheDocument();
     expect(screen.getAllByText('R$ 0,00').length).toBeGreaterThan(0);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -115,7 +95,7 @@ describe('dashboard', () => {
       'Algumas informações não puderam ser carregadas.',
     );
     expect(
-      screen.getByRole('heading', { name: 'Confirmações pendentes' }),
+      screen.getByRole('heading', { name: 'Cobranças vencidas' }),
     ).toBeInTheDocument();
   });
 });

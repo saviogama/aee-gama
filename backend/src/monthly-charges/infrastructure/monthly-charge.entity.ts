@@ -12,12 +12,9 @@ import {
 
 @Entity({ name: 'monthly_charges' })
 @Check('CHK_monthly_charges_status', `"status" IN ('OPEN', 'PAID', 'CANCELED')`)
-@Check(
-  'CHK_monthly_charges_sessions',
-  '"planned_sessions" >= 1 AND "effective_sessions" >= 1',
-)
+@Check('CHK_monthly_charges_sessions', '"effective_sessions" >= 1')
 @Check('CHK_monthly_charges_amount', '"total_amount" > 0')
-@Index('UQ_monthly_charges_decision', ['decisionId'], { unique: true })
+@Index('UQ_monthly_charges_plan', ['servicePlanId'], { unique: true })
 @Index('IDX_monthly_charges_child', ['childId'])
 @Index('IDX_monthly_charges_child_status_due', [
   'childId',
@@ -40,16 +37,6 @@ import {
 export class MonthlyChargeEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column({ name: 'decision_id', type: 'uuid' })
-  decisionId: string;
-
-  @ManyToOne('MonthlyDecisionEntity', { onDelete: 'RESTRICT' })
-  @JoinColumn({
-    name: 'decision_id',
-    foreignKeyConstraintName: 'FK_monthly_charges_decision',
-  })
-  decision: unknown;
 
   @Column({ name: 'service_plan_id', type: 'uuid' })
   servicePlanId: string;
@@ -76,9 +63,6 @@ export class MonthlyChargeEntity {
 
   @Column({ name: 'service_description', type: 'text' })
   serviceDescription: string;
-
-  @Column({ name: 'planned_sessions', type: 'integer' })
-  plannedSessions: number;
 
   @Column({ name: 'effective_sessions', type: 'integer' })
   effectiveSessions: number;

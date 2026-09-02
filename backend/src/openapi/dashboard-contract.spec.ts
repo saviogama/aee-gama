@@ -18,9 +18,7 @@ describe('canonical dashboard contract', () => {
       month: '2026-08',
       activeServicePlans: 0,
       activeServicePlansTrend: Array.from({ length: 12 }, (_, index) => ({
-        month: new Date(Date.UTC(2025, index + 8, 1))
-          .toISOString()
-          .slice(0, 7),
+        month: new Date(Date.UTC(2025, index + 8, 1)).toISOString().slice(0, 7),
         count: 0,
       })),
       expectedRevenue: { amount: '0.00', currency: 'BRL' },
@@ -28,7 +26,6 @@ describe('canonical dashboard contract', () => {
       openCharges: 0,
       overdueCharges: 0,
       paidChargesForMonth: 0,
-      pendingMonthlyConfirmations: 0,
     };
     const operationId: keyof operations = 'getDashboardSummary';
     expect({ summary, operationId }).toBeDefined();

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { ServicePlanForm } from './ServicePlanForm';
 import { formatDate, formatMoney } from '@/shared/utils/month';
+import { ServicePlanEditor } from './ServicePlanEditor';
+import { ServicePlanForm } from './ServicePlanForm';
 import {
   useCancelServicePlan,
   useCreateServicePlan,
@@ -10,8 +11,11 @@ import {
   useUpdateServicePlan,
 } from '../hooks/use-service-plans';
 import { isConflict, isNotFound } from '../utils/errors';
-import { monthFromEndDate } from '../utils/dates';
-import type { ServicePlan, ServicePlanFormValues } from '../types/service-plan';
+import type {
+  ServicePlan,
+  ServicePlanFormValues,
+  ServicePlanUpdateFormValues,
+} from '../types/service-plan';
 
 function statusLabel(status: ServicePlan['status']) {
   return {
@@ -22,67 +26,22 @@ function statusLabel(status: ServicePlan['status']) {
   }[status];
 }
 
-function formValues(plan?: ServicePlan): ServicePlanFormValues {
-  return {
-    description: plan?.description ?? '',
-    startDate: plan?.startDate ?? '',
-    endMonth: monthFromEndDate(plan?.endDate),
-    plannedSessions: plan?.plannedSessions ?? 1,
-    defaultMonthlyAmount: plan?.defaultMonthlyAmount.amount ?? '',
-  };
-}
-
-function toCreateInput(values: ServicePlanFormValues) {
-  return {
-    description: values.description,
-    startDate: values.startDate,
-    endMonth: values.endMonth || null,
-    plannedSessions: values.plannedSessions,
-    defaultMonthlyAmount: {
-      amount: values.defaultMonthlyAmount,
-      currency: 'BRL' as const,
-    },
-  };
-}
-
-function toUpdateInput(values: ServicePlanFormValues) {
-  return {
-    description: values.description,
-    endMonth: values.endMonth || null,
-    plannedSessions: values.plannedSessions,
-    defaultMonthlyAmount: {
-      amount: values.defaultMonthlyAmount,
-      currency: 'BRL' as const,
-    },
-  };
-}
-
 function PlanDetails({ plan }: { plan: ServicePlan }) {
   return (
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
       <div>
-        <dt className="text-slate-500">Início</dt>
-        <dd className="font-medium">{formatDate(plan.startDate)}</dd>
-      </div>
-      <div>
-        <dt className="text-slate-500">Vencimento</dt>
-        <dd className="font-medium">Dia {plan.dueDay} do mês seguinte</dd>
-      </div>
-      <div>
-        <dt className="text-slate-500">Sessões planejadas</dt>
-        <dd className="font-medium">{plan.plannedSessions} por mês</dd>
-      </div>
-      <div>
-        <dt className="text-slate-500">Valor mensal</dt>
+        <dt className="text-slate-500">Período</dt>
         <dd className="font-medium">
-          {formatMoney(plan.defaultMonthlyAmount)}
+          {formatDate(plan.startDate)} a {formatDate(plan.endDate)}
         </dd>
       </div>
-      <div className="sm:col-span-2">
-        <dt className="text-slate-500">Data final</dt>
-        <dd className="font-medium">
-          {plan.endDate ? formatDate(plan.endDate) : 'Sem data final'}
-        </dd>
+      <div>
+        <dt className="text-slate-500">Valor total</dt>
+        <dd className="font-medium">{formatMoney(plan.totalAmount)}</dd>
+      </div>
+      <div>
+        <dt className="text-slate-500">Sessões efetivas</dt>
+        <dd className="font-medium">{plan.effectiveSessions}</dd>
       </div>
     </dl>
   );
@@ -103,7 +62,6 @@ export function ServicePlanSection({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const cancel = useCancelServicePlan(current.data?.id ?? '');
   const update = useUpdateServicePlan(current.data?.id ?? '');
-
   const plan = current.data?.status === 'ACTIVE' ? current.data : undefined;
   const historical = useMemo(
     () =>
@@ -111,10 +69,9 @@ export function ServicePlanSection({
     [history.data?.items],
   );
 
-  if (current.isLoading || history.isLoading) {
+  if (current.isLoading || history.isLoading)
     return <p role="status">Carregando planos de serviço…</p>;
-  }
-  if ((current.isError && !isNotFound(current.error)) || history.isError) {
+  if ((current.isError && !isNotFound(current.error)) || history.isError)
     return (
       <section className="rounded-2xl border border-red-200 bg-red-50 p-5">
         <p role="alert" className="text-sm text-red-800">
@@ -132,18 +89,19 @@ export function ServicePlanSection({
         </button>
       </section>
     );
-  }
 
   function submitCreate(values: ServicePlanFormValues) {
-    create.mutate(toCreateInput(values), {
-      onSuccess: () => setCreating(false),
-    });
+    create.mutate(values, { onSuccess: () => setCreating(false) });
   }
-
-  function submitUpdate(values: ServicePlanFormValues) {
-    update.mutate(toUpdateInput(values), {
-      onSuccess: () => setEditing(false),
-    });
+  function submitUpdate(values: ServicePlanUpdateFormValues) {
+    update.mutate(
+      {
+        description: values.description.trim(),
+        totalAmount: { amount: values.totalAmount, currency: 'BRL' },
+        sessionDates: values.sessionDates,
+      },
+      { onSuccess: () => setEditing(false) },
+    );
   }
 
   return (
@@ -152,7 +110,7 @@ export function ServicePlanSection({
         <div>
           <h2 className="text-xl font-semibold">Plano de serviço</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Um plano ativo por criança
+            Um plano por criança no mês atual
           </p>
         </div>
         {!readOnly && !plan && !creating && (
@@ -172,7 +130,6 @@ export function ServicePlanSection({
       )}
       {creating && !readOnly && (
         <ServicePlanForm
-          mode="create"
           isPending={create.isPending}
           error={create.error}
           onSubmit={submitCreate}
@@ -181,7 +138,7 @@ export function ServicePlanSection({
       )}
       {create.isSuccess && !creating && (
         <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">
-          Plano criado. A primeira mensalidade foi criada imediatamente.
+          Plano criado. Registre as sessões e o valor total até o fim do mês.
         </p>
       )}
       {plan && !editing && (
@@ -213,16 +170,11 @@ export function ServicePlanSection({
             )}
           </div>
           <PlanDetails plan={plan} />
-          <p className="text-sm text-slate-600">
-            Editar sessões, valor, descrição ou mês final não altera cobranças
-            já criadas.
-          </p>
         </div>
       )}
       {editing && plan && !readOnly && (
-        <ServicePlanForm
-          mode="edit"
-          initialValues={formValues(plan)}
+        <ServicePlanEditor
+          plan={plan}
           isPending={update.isPending}
           error={update.error}
           onSubmit={submitUpdate}
@@ -232,8 +184,7 @@ export function ServicePlanSection({
       {confirmCancel && plan && !readOnly && (
         <div className="rounded-xl bg-red-50 p-4">
           <p className="text-sm text-red-800">
-            Cancelar impede novas mensalidades. Cobranças abertas, vencidas,
-            pagas ou canceladas permanecem inalteradas.
+            O plano será cancelado e não gerará cobrança.
           </p>
           <div className="mt-3 flex gap-2">
             <button
@@ -259,8 +210,8 @@ export function ServicePlanSection({
           {cancel.isError && (
             <p role="alert" className="status-error mt-3">
               {isConflict(cancel.error)
-                ? 'O plano já foi alterado. Atualize a página e tente novamente.'
-                : 'Não foi possível cancelar o plano. Tente novamente.'}
+                ? 'O plano já foi alterado. Atualize a página.'
+                : 'Não foi possível cancelar o plano.'}
             </p>
           )}
         </div>

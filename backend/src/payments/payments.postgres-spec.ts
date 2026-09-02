@@ -24,6 +24,7 @@ import { ExtendMonthlyCharges1786334400000 } from '../database/migrations/178633
 import { AddPublicHistoryLookups1786507200000 } from '../database/migrations/1786507200000-add-public-history-lookups';
 import { DropReceiptArtifacts1786593600000 } from '../database/migrations/1786593600000-drop-receipt-artifacts';
 import { SimplifyReceiptIssuer1786680000000 } from '../database/migrations/1786680000000-simplify-receipt-issuer';
+import { CalendarMonthServicePlans1788249600000 } from '../database/migrations/1788249600000-calendar-month-service-plans';
 import { CreatePaymentsReceipts1786420800000 } from '../database/migrations/1786420800000-create-payments-receipts';
 import { ProblemExceptionFilter } from '../http/problem/problem-exception.filter';
 import { AccessTokenGuard } from '../http/security/access-token.guard';
@@ -31,8 +32,6 @@ import { ContractSecurityService } from '../http/security/contract-security.serv
 import { createValidationPipe } from '../http/validation/validation.pipe';
 import { MonthlyChargeClock } from '../monthly-charges/application/monthly-charge-clock';
 import { MonthlyChargeEntity } from '../monthly-charges/infrastructure/monthly-charge.entity';
-import { MonthlyDecisionEntity } from '../monthly-charges/infrastructure/monthly-decision.entity';
-import { MonthlyPauseEntity } from '../monthly-charges/infrastructure/monthly-pause.entity';
 import { ReceiptEntity } from '../receipts/infrastructure/receipt.entity';
 import { ServicePlanEntity } from '../service-plans/infrastructure/service-plan.entity';
 import { PaymentEntity } from './infrastructure/payment.entity';
@@ -100,7 +99,7 @@ describe('payment confirmation with PostgreSQL', () => {
   beforeEach(async () => {
     config.set('RECEIPT_ISSUER_REGISTRATION', 'CRP 12345');
     await database.query(
-      'TRUNCATE TABLE "receipts", "payments", "monthly_pauses", "monthly_charges", "monthly_service_decisions", "service_plans", "public_links", "guardians", "children" CASCADE',
+      'TRUNCATE TABLE "receipts", "payments", "monthly_charges", "service_plan_sessions", "service_plans", "public_links", "guardians", "children" CASCADE',
     );
   });
 
@@ -385,23 +384,28 @@ describe('payment confirmation with PostgreSQL', () => {
         guardian: { name: `Guardian ${name}`, phone: '11999999999' },
       })
       .expect(201);
-    const plan = await request(app.getHttpServer())
-      .post(`/api/children/${child.body.id}/service-plans`)
-      .set('Authorization', authorization)
-      .send({
-        description: 'AEE',
-        startDate,
-        endMonth: null,
-        plannedSessions: 4,
-        defaultMonthlyAmount: { amount, currency: 'BRL' },
-      })
-      .expect(201);
-    const charge = await database
-      .getRepository(MonthlyChargeEntity)
-      .findOneByOrFail({ servicePlanId: plan.body.id });
+    const plan = await database.getRepository(ServicePlanEntity).save({
+      childId: child.body.id as string,
+      description: 'AEE',
+      startDate,
+      endDate: `${startDate.slice(0, 7)}-28`,
+      totalAmount: amount,
+      status: 'ENDED',
+      endedAt: new Date(),
+    });
+    const charge = await database.getRepository(MonthlyChargeEntity).save({
+      servicePlanId: plan.id,
+      childId: child.body.id as string,
+      referenceMonth: startDate.slice(0, 7),
+      serviceDescription: 'AEE',
+      effectiveSessions: 4,
+      totalAmount: amount,
+      dueDate: startDate < TODAY ? '2026-08-03' : '2026-09-03',
+      status: 'OPEN',
+    });
     return {
       childId: child.body.id as string,
-      planId: plan.body.id as string,
+      planId: plan.id,
       chargeId: charge.id,
     };
   }
@@ -421,9 +425,7 @@ const allEntities = [
   GuardianEntity,
   PublicLinkEntity,
   ServicePlanEntity,
-  MonthlyDecisionEntity,
   MonthlyChargeEntity,
-  MonthlyPauseEntity,
   PaymentEntity,
   ReceiptEntity,
 ];
@@ -439,6 +441,7 @@ const allMigrations = [
   CreatePaymentsReceipts1786420800000,
   DropReceiptArtifacts1786593600000,
   SimplifyReceiptIssuer1786680000000,
+  CalendarMonthServicePlans1788249600000,
 ];
 
 async function prepareTestDatabase(): Promise<string> {
@@ -465,8 +468,9 @@ async function prepareTestDatabase(): Promise<string> {
       'SELECT 1 FROM pg_database WHERE datname = $1',
       [databaseName],
     )) as unknown[];
-    if (existing.length === 0)
-      await admin.query(`CREATE DATABASE "${databaseName}"`);
+    if (existing.length > 0)
+      await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
+    await admin.query(`CREATE DATABASE "${databaseName}"`);
   } finally {
     await admin.destroy();
   }

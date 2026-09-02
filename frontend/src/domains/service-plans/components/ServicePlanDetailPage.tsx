@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ServicePlanForm } from './ServicePlanForm';
+import { ServicePlanEditor } from './ServicePlanEditor';
 import { formatDate, formatMoney } from '@/shared/utils/month';
 import {
   useArchiveServicePlan,
@@ -9,8 +9,10 @@ import {
   useUpdateServicePlan,
 } from '../hooks/use-service-plans';
 import { isConflict, isNotFound } from '../utils/errors';
-import { monthFromEndDate } from '../utils/dates';
-import type { ServicePlan, ServicePlanFormValues } from '../types/service-plan';
+import type {
+  ServicePlan,
+  ServicePlanUpdateFormValues,
+} from '../types/service-plan';
 
 function statusLabel(status: ServicePlan['status']) {
   return {
@@ -21,25 +23,14 @@ function statusLabel(status: ServicePlan['status']) {
   }[status];
 }
 
-function formValues(plan: ServicePlan): ServicePlanFormValues {
+function updateInput(values: ServicePlanUpdateFormValues) {
   return {
-    description: plan.description,
-    startDate: plan.startDate,
-    endMonth: monthFromEndDate(plan.endDate),
-    plannedSessions: plan.plannedSessions,
-    defaultMonthlyAmount: plan.defaultMonthlyAmount.amount,
-  };
-}
-
-function updateInput(values: ServicePlanFormValues) {
-  return {
-    description: values.description,
-    endMonth: values.endMonth || null,
-    plannedSessions: values.plannedSessions,
-    defaultMonthlyAmount: {
-      amount: values.defaultMonthlyAmount,
+    description: values.description.trim(),
+    totalAmount: {
+      amount: values.totalAmount,
       currency: 'BRL' as const,
     },
+    sessionDates: values.sessionDates,
   };
 }
 
@@ -100,9 +91,8 @@ export function ServicePlanDetailPage() {
         </p>
       </div>
       {editing && canCancel ? (
-        <ServicePlanForm
-          mode="edit"
-          initialValues={formValues(current)}
+        <ServicePlanEditor
+          plan={current}
           isPending={update.isPending}
           error={update.error}
           onSubmit={(values) =>
@@ -120,25 +110,21 @@ export function ServicePlanDetailPage() {
               <dd className="font-medium">{formatDate(current.startDate)}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Dia de vencimento</dt>
-              <dd className="font-medium">{current.dueDay} do mês seguinte</dd>
+              <dt className="text-slate-500">Vencimento da cobrança</dt>
+              <dd className="font-medium">Dia 3 do mês seguinte</dd>
             </div>
             <div>
               <dt className="text-slate-500">Data final</dt>
-              <dd className="font-medium">
-                {current.endDate
-                  ? formatDate(current.endDate)
-                  : 'Sem data final'}
-              </dd>
+              <dd className="font-medium">{formatDate(current.endDate)}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Sessões planejadas</dt>
-              <dd className="font-medium">{current.plannedSessions} por mês</dd>
+              <dt className="text-slate-500">Sessões efetivas</dt>
+              <dd className="font-medium">{current.effectiveSessions}</dd>
             </div>
             <div>
-              <dt className="text-slate-500">Valor mensal</dt>
+              <dt className="text-slate-500">Valor total</dt>
               <dd className="font-medium">
-                {formatMoney(current.defaultMonthlyAmount)}
+                {formatMoney(current.totalAmount)}
               </dd>
             </div>
           </dl>
@@ -181,8 +167,7 @@ export function ServicePlanDetailPage() {
       {confirmCancel && canCancel && (
         <div className="rounded-xl bg-red-50 p-4">
           <p className="text-sm text-red-800">
-            O cancelamento impede novas mensalidades e preserva todas as
-            cobranças já existentes.
+            O plano será cancelado e não gerará cobrança.
           </p>
           <div className="mt-3 flex gap-2">
             <button

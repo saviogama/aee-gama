@@ -30,8 +30,11 @@ export function trendPolyline(
     .map((point, index) => {
       const x =
         padding +
-        (points.length === 1 ? 0 : (index / (points.length - 1)) * horizontalRange);
-      const y = padding + verticalRange - (point.count / maximum) * verticalRange;
+        (points.length === 1
+          ? 0
+          : (index / (points.length - 1)) * horizontalRange);
+      const y =
+        padding + verticalRange - (point.count / maximum) * verticalRange;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     })
     .join(' ');

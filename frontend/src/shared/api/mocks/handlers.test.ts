@@ -336,7 +336,6 @@ describe('dashboard and monthly-charge network mocks', () => {
     );
     expect(confirmation.status).toBe(201);
     await expect(confirmation.json()).resolves.toMatchObject({
-      plannedSessions: 4,
       effectiveSessions: 2,
       dueDate: '2026-09-12',
     });
@@ -390,7 +389,6 @@ describe('dashboard and monthly-charge network mocks', () => {
     );
     expect(update.status).toBe(200);
     await expect(update.json()).resolves.toMatchObject({
-      plannedSessions: 4,
       effectiveSessions: 3,
       totalAmount: { amount: '900.00' },
     });
@@ -726,13 +724,10 @@ describe('service-plan network mocks', () => {
     });
   });
 
-  it('creates the first charge and rejects a second active plan', async () => {
+  it('creates a zero-value plan without a charge and rejects a second active plan', async () => {
     const input = {
       description: 'Apoio de leitura',
-      startDate: '2026-01-31',
-      endMonth: '2026-02',
-      plannedSessions: 3,
-      defaultMonthlyAmount: { amount: '500.00', currency: 'BRL' },
+      startDate: '2026-09-01',
     };
     const created = await fetch(
       'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000012/service-plans',
@@ -744,18 +739,16 @@ describe('service-plan network mocks', () => {
     );
     expect(created.status).toBe(201);
     const plan = await created.json();
-    expect(plan).toMatchObject({ endDate: '2026-02-28', dueDay: 31 });
+    expect(plan).toMatchObject({
+      endDate: '2026-09-30',
+      effectiveSessions: 0,
+      totalAmount: { amount: '0.00' },
+    });
 
     const charges = await fetch(
       'http://localhost:8080/api/monthly-charges?size=20',
     );
-    await charges.json();
-    const detail = await fetch(
-      'http://localhost:8080/api/monthly-charges/00000000-0000-0000-0000-000000000103',
-    );
-    await expect(detail.json()).resolves.toMatchObject({
-      servicePlanId: plan.id,
-    });
+    await expect(charges.json()).resolves.toMatchObject({ totalItems: 4 });
 
     const conflict = await fetch(
       'http://localhost:8080/api/children/00000000-0000-0000-0000-000000000012/service-plans',
@@ -780,9 +773,8 @@ describe('service-plan network mocks', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           description: 'Atendimento pedagógico atualizado',
-          endMonth: '2026-11',
-          plannedSessions: 5,
-          defaultMonthlyAmount: { amount: '900.00', currency: 'BRL' },
+          totalAmount: { amount: '900.00', currency: 'BRL' },
+          sessionDates: ['2026-01-31'],
         }),
       },
     );

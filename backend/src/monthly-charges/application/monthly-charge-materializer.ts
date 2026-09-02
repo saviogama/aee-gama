@@ -5,7 +5,7 @@ export type ChargeMaterializationInput = {
   childId: string;
   referenceMonth: string;
   serviceDescription: string;
-  plannedSessions: number;
+  effectiveSessions: number;
   totalAmount: string;
   dueDate: string;
 };

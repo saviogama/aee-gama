@@ -112,7 +112,6 @@ export class PaymentsService {
       paidOn,
       servicePlanId: charge.servicePlanId,
       serviceDescription: charge.serviceDescription,
-      plannedSessions: charge.plannedSessions,
       effectiveSessions: charge.effectiveSessions,
       payment,
       receipt: {

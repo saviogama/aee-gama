@@ -14,8 +14,8 @@ Status: Draft
 
 ## Goal
 
-Allow the administrator to manage the single active service plan of a child and
-its future monthly defaults without changing existing monthly charges.
+Allow the administrator to create and manage one non-recurring calendar-month
+service plan for a child, including dated sessions and its total amount.
 
 ## Routes
 
@@ -36,44 +36,44 @@ its future monthly defaults without changing existing monthly charges.
 
 - free-text description;
 - start date;
-- optional end month;
-- planned monthly sessions;
-- default monthly amount.
-
-The due-day anchor is derived from the start date and is not manually entered.
+- derived month-end date;
+- session dates;
+- total amount.
 
 ## Requirements
 
 ### Creation
 
 - A child may have at most one active service plan.
-- The first monthly charge is created immediately with the service plan.
-- Planned sessions must be at least one.
-- The default monthly amount must be greater than zero.
-- When an end month is provided, the UI must not allow an arbitrary end day.
-- The end month must not precede the start month.
-- Display the derived final date before submission.
-- Display the derived due-date rule before submission.
+- The creation form contains only description and start date.
+- The start date must belong to the current Sao Paulo month and may be any date
+  from its first through penultimate day, including a past or future date.
+- Creating any plan on the current month's last day is forbidden.
+- The UI displays the automatically derived last day of the start month.
+- Creation starts with no sessions and total amount BRL 0.00 and does not create
+  a charge.
+- Do not show an end-month control or recurring-plan hints/copy anywhere.
 
-### End-Date Rule
+### Session Calendar And Editing
 
-- The end date preserves the start-day anchor.
-- When that day does not exist in the end month, use the month's last valid day.
-- The final active month still has its own normal monthly charge.
-- Do not calculate charges proportionally by calendar days.
-
-### Editing
-
-- Allow changing planned sessions and default monthly amount for future months.
-- Existing monthly charges must remain unchanged.
-- Allow editing description and end month while the service plan is active.
-- The start date and due-day anchor are immutable after creation.
-- Clearly explain when a change affects only future monthly charges.
+- After creation, show one calendar for the plan's start month.
+- Enable every day from the start date through the last day of that month,
+  including future dates. Disable every earlier date and every date outside the
+  plan month.
+- Clicking an enabled day toggles exactly one session for that date.
+- Show the effective-session count derived from selected days; do not provide a
+  numeric sessions input.
+- Allow editing description and a BRL total amount, which may remain zero.
+- Keep calendar, description, and amount changes local until the administrator
+  presses Save, then persist them together.
+- Start and end dates are immutable after creation.
+- Editing is allowed through the complete last day of the month. After that,
+  show the plan read-only even before a delayed closing job completes.
 
 ### Cancellation And Archive
 
 - Cancellation prevents future monthly charges.
-- Existing open, overdue, paid, or canceled charges remain unchanged.
+- A canceled plan never creates a charge, regardless of sessions or amount.
 - Cancellation is an explicit confirmed action.
 - Archiving hides a completed or canceled plan without deleting history.
 - Ended and canceled plans remain discoverable through service-plan history until
@@ -82,28 +82,33 @@ The due-day anchor is derived from the start date and is not manually entered.
 ## Mock Scenarios
 
 - child without a service plan;
-- active fixed-end service plan;
-- active open-ended service plan;
+- active monthly plan with no sessions and zero amount;
+- active plan with selected past/future dates and a total amount;
 - attempt to create a second active service plan;
-- future-default update;
-- end month with a shorter calendar month;
-- cancellation with existing open charges;
+- current-month validation and last-day creation rejection;
+- 30-day, 31-day, leap, and non-leap month ends;
+- atomic save and update conflict after the cutoff;
+- cancellation with recorded sessions;
+- ended plan with and without a generated charge;
 - archived plan.
 
 ## Acceptance Criteria
 
 - A service plan can be created from child details.
 - The UI prevents more than one active plan.
-- Start date drives due day and valid end date.
-- Planned sessions cannot be zero.
-- Future defaults can change without presenting existing charges as changed.
-- Cancellation clearly preserves existing financial records.
-- Tests cover derived dates, second-plan conflict, future-only updates, and cancellation.
+- Start date produces the correct month-end and creation bounds.
+- Calendar toggling, one-session-per-date, future dates, save, and read-only
+  cutoff are correct.
+- Total amount begins at zero and supports nonnegative two-decimal BRL values.
+- Cancellation clearly states that no charge will be generated.
+- No recurring, end-month, planned-session, or monthly-default UI remains.
+- Tests cover date bounds, month ends, calendar selection, save conflicts,
+  closure states, second-plan conflict, and cancellation.
 
 ## Non-Goals
 
 - multiple simultaneous active service plans;
-- arbitrary due-day selection;
+- recurring plans, configurable end month, arbitrary due day;
 - day-based proration;
-- editing historical paid charges;
+- multiple sessions per date or editing closed plans/charges;
 - automatic service-plan templates.

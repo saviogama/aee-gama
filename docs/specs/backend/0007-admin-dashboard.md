@@ -19,8 +19,8 @@ operations provide the dashboard's bounded actionable sections.
 ## API Operations
 
 - `getDashboardSummary`
-- Uses existing `listPendingMonthlyConfirmations` and `listMonthlyCharges`
-  operations for actionable lists; it does not duplicate those schemas.
+- Uses `listMonthlyCharges` for actionable lists; it does not duplicate that
+  schema.
 
 ## Metric Definitions
 
@@ -32,22 +32,22 @@ For selected `month` (`YYYY-MM`):
   in the selected reference month, each using the same lifecycle rules as
   `activeServicePlans`;
 - `expectedRevenue`: sum of non-canceled charges whose reference month is the
-  selected month;
+  selected month, plus total amounts from still-active plans in that month that
+  have at least one session, a positive amount, and no generated charge. This
+  exposes provisional revenue before closing without double counting; canceled
+  plans and plans ended without charge contribute zero;
 - `receivedRevenue`: sum of payments whose actual `paidOn` month is selected,
   regardless of charge reference month;
 - `openCharges`: `OPEN` charges in the selected reference month;
 - `overdueCharges`: those selected-month open charges whose due date is before
   the current Sao Paulo business date;
 - `paidChargesForMonth`: `PAID` charges whose reference month is selected;
-- `pendingMonthlyConfirmations`: pending open-ended-plan decisions for selected
-  month.
 
 Zero is valid data. Money is aggregated as PostgreSQL numeric and serialized as
 a two-decimal BRL string.
 
 ## Actionable Query Requirements
 
-- Pending: all pending decisions for selected month.
 - Overdue: selected-month overdue charges sorted `dueDate,asc`.
 - Upcoming: first five selected-month `OPEN`, non-overdue charges sorted
   `dueDate,asc`.
@@ -74,8 +74,10 @@ a two-decimal BRL string.
 - Empty months return zero-valued valid responses.
 - Upcoming/recent list limits and server ordering are deterministic.
 - Overdue uses the Sao Paulo business date and is not persisted.
-- Tests cover empty/mixed months, cross-month payments, canceled exclusions,
-  date boundary, numeric precision, and authentication.
+- Tests cover provisional/current-month revenue, post-closing revenue without
+  double counting, plans ended without charge, empty/mixed months, cross-month
+  payments, canceled exclusions, date boundary, numeric precision, and
+  authentication.
 
 ## Non-Goals
 

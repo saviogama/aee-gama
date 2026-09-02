@@ -5,13 +5,11 @@ import { currentBusinessMonth, isYearMonth, shiftMonth } from '../utils/month';
 import {
   getDashboardSummary,
   listMonthlyCharges,
-  listPendingMonthlyConfirmations,
 } from '../services/dashboard-api';
 
 export const dashboardKeys = {
   all: ['dashboard'] as const,
   summary: (month: string) => ['dashboard', 'summary', month] as const,
-  pending: (month: string) => ['dashboard', 'pending', month] as const,
   charges: (kind: string, month: string) =>
     ['dashboard', 'charges', kind, month] as const,
 };
@@ -50,11 +48,6 @@ export function useDashboardData(month: string) {
     queryFn: () => getDashboardSummary(month),
     retry: false,
   });
-  const pending = useQuery({
-    queryKey: dashboardKeys.pending(month),
-    queryFn: () => listPendingMonthlyConfirmations(month),
-    retry: false,
-  });
   const overdue = useQuery({
     queryKey: dashboardKeys.charges('overdue', month),
     queryFn: () =>
@@ -91,10 +84,9 @@ export function useDashboardData(month: string) {
     retry: false,
   });
 
-  const queries = [summary, pending, overdue, upcoming, recentPayments];
+  const queries = [summary, overdue, upcoming, recentPayments];
   return {
     summary,
-    pending,
     overdue,
     upcoming,
     recentPayments,

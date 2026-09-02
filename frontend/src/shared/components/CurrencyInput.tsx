@@ -1,4 +1,8 @@
-import { forwardRef, type InputHTMLAttributes, type KeyboardEvent } from 'react';
+import {
+  forwardRef,
+  type InputHTMLAttributes,
+  type KeyboardEvent,
+} from 'react';
 import {
   decimalToMinorDigits,
   formatCurrencyInput,
@@ -41,7 +45,9 @@ export const CurrencyInput = forwardRef<HTMLInputElement, Props>(
         inputMode="numeric"
         value={formatCurrencyInput(value)}
         onKeyDown={handleKeyDown}
-        onChange={(event) => onValueChange(parseCurrencyInput(event.target.value))}
+        onChange={(event) =>
+          onValueChange(parseCurrencyInput(event.target.value))
+        }
       />
     );
   },
