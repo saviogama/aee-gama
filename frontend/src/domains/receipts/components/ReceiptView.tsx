@@ -17,13 +17,13 @@ export function ReceiptView({
   onDownload,
 }: Props) {
   return (
-    <article className="receipt-page receipt-print-area mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+    <article className="receipt-page receipt-print-area mx-auto max-w-3xl rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:p-10">
       <header className="flex flex-col gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-slate-500">
             Recibo
           </p>
-          <h1 className="mt-2 text-3xl font-semibold text-slate-950">
+          <h1 className="mt-1 text-2xl font-semibold text-slate-950 sm:mt-2 sm:text-3xl">
             AEE Gama
           </h1>
           {receipt.issuerRegistration && (

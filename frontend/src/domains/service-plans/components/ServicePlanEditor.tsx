@@ -59,50 +59,55 @@ export function ServicePlanEditor({
 
   return (
     <form
-      className="space-y-5 rounded-xl border border-slate-200 p-4"
+      className="space-y-4 rounded-xl border border-slate-200 p-4"
       noValidate
       onSubmit={form.handleSubmit(onSubmit)}
     >
-      <label className="field-label">
-        Descrição
-        <input className="field-input" {...form.register('description')} />
-        {form.formState.errors.description && (
-          <span className="field-error">
-            {String(form.formState.errors.description.message)}
-          </span>
-        )}
-      </label>
-      <label className="field-label">
-        Valor total
-        <Controller
-          control={form.control}
-          name="totalAmount"
-          render={({ field }) => (
-            <CurrencyInput
-              className="field-input"
-              aria-label="Valor total"
-              placeholder="R$ 0,00"
-              name={field.name}
-              value={field.value}
-              ref={field.ref}
-              onBlur={field.onBlur}
-              onValueChange={field.onChange}
-            />
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.45fr)]">
+        <label className="field-label !mb-0">
+          Descrição
+          <input
+            className="field-input mt-2"
+            {...form.register('description')}
+          />
+          {form.formState.errors.description && (
+            <span className="field-error">
+              {String(form.formState.errors.description.message)}
+            </span>
           )}
-        />
-        {form.formState.errors.totalAmount && (
-          <span className="field-error">
-            {form.formState.errors.totalAmount.message}
-          </span>
-        )}
-      </label>
-      <fieldset>
+        </label>
+        <label className="field-label !mb-0">
+          Valor total
+          <Controller
+            control={form.control}
+            name="totalAmount"
+            render={({ field }) => (
+              <CurrencyInput
+                className="field-input mt-2"
+                aria-label="Valor total"
+                placeholder="R$ 0,00"
+                name={field.name}
+                value={field.value}
+                ref={field.ref}
+                onBlur={field.onBlur}
+                onValueChange={field.onChange}
+              />
+            )}
+          />
+          {form.formState.errors.totalAmount && (
+            <span className="field-error">
+              {form.formState.errors.totalAmount.message}
+            </span>
+          )}
+        </label>
+      </div>
+      <fieldset className="max-w-md">
         <legend className="font-medium">Sessões efetivas</legend>
         <p className="mt-1 text-sm text-slate-500">
           Clique nos dias em que houve sessão. Uma sessão por dia.
         </p>
         <div
-          className="mt-3 grid grid-cols-7 gap-1 text-center text-xs text-slate-500"
+          className="mt-2 grid grid-cols-7 gap-1 text-center text-xs text-slate-500"
           aria-hidden="true"
         >
           {['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map((day) => (
@@ -122,7 +127,7 @@ export function ServicePlanEditor({
                 aria-pressed={active}
                 aria-label={`${active ? 'Remover' : 'Registrar'} sessão em ${formatDate(date)}`}
                 onClick={() => toggle(date)}
-                className={`aspect-square rounded-lg border text-sm ${active ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white hover:border-slate-500'}`}
+                className={`h-9 min-w-0 rounded-lg border text-sm sm:h-10 ${active ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white hover:border-slate-500'}`}
               >
                 {Number(date.slice(-2))}
               </button>

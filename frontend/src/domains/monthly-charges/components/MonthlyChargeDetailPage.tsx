@@ -41,7 +41,7 @@ export function MonthlyChargeDetailPage() {
       )
     ];
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Link
         to={`/admin/monthly-charges?month=${month || charge.referenceMonth}`}
         className="text-sm text-slate-500 underline"
@@ -52,7 +52,9 @@ export function MonthlyChargeDetailPage() {
         <p className="text-sm uppercase tracking-wide text-slate-500">
           Detalhe da cobrança
         </p>
-        <h1 className="mt-2 text-3xl font-semibold">{charge.childName}</h1>
+        <h1 className="mt-1 text-2xl font-semibold sm:mt-2 sm:text-3xl">
+          {charge.childName}
+        </h1>
         <p className="mt-2 text-slate-500">
           Referência: {formatMonth(charge.referenceMonth)} ·{' '}
           {charge.serviceDescription}

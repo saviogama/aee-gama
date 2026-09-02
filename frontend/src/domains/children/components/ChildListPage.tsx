@@ -24,13 +24,13 @@ export function ChildListPage() {
   useEffect(() => setSearch(filters.query), [filters.query]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
             Cadastro
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:mt-2 sm:text-3xl">
             Crianças
           </h1>
           <p className="mt-2 text-slate-500">
@@ -44,7 +44,7 @@ export function ChildListPage() {
           Nova criança
         </Link>
       </div>
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <form
           className="flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
@@ -95,7 +95,7 @@ export function ChildListPage() {
               <Link
                 key={child.id}
                 to={`/admin/children/${child.id}`}
-                className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-900"
+                className="rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-slate-900 sm:p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>

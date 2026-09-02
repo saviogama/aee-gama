@@ -37,20 +37,20 @@ export function PublicReceiptPage() {
 
   const data = receipt.data;
   return (
-    <main className="mx-auto min-h-screen max-w-3xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto min-h-screen max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8 lg:space-y-6 lg:py-12">
       <Link
         className="receipt-back-link text-sm text-slate-600 underline"
         to={`/p/${encodeURIComponent(publicToken)}`}
       >
         ← Voltar para o histórico
       </Link>
-      <article className="receipt-page mx-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
+      <article className="receipt-page mx-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 lg:p-10">
         <header className="flex flex-col gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm uppercase tracking-[0.2em] text-slate-500">
               Recibo
             </p>
-            <h1 className="mt-2 text-3xl font-semibold text-slate-950">
+            <h1 className="mt-1 text-2xl font-semibold text-slate-950 sm:mt-2 sm:text-3xl">
               AEE Gama
             </h1>
             {data.issuerRegistration && (

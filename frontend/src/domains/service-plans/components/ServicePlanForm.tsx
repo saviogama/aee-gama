@@ -31,7 +31,7 @@ export function ServicePlanForm({
   const status = getResponseStatus(error);
   return (
     <form
-      className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:space-y-5 sm:p-5"
       noValidate
       onSubmit={form.handleSubmit((values) =>
         onSubmit({ ...values, description: values.description.trim() }),

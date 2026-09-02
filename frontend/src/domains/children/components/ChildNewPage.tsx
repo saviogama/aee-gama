@@ -14,12 +14,12 @@ export function ChildNewPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
       <Link to="/admin/children" className="text-sm text-slate-500 underline">
         ← Voltar para crianças
       </Link>
       <div>
-        <h1 className="text-3xl font-semibold">Nova criança</h1>
+        <h1 className="text-2xl font-semibold sm:text-3xl">Nova criança</h1>
         <p className="mt-2 text-slate-500">
           Cadastre a criança e seu único responsável em uma só etapa.
         </p>

@@ -11,12 +11,14 @@ export function MonthlyChargesPage() {
   const data = useMonthlyChargeList(navigation.month, navigation.page);
   const charges = data.charges.data;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div>
         <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
           Financeiro
         </p>
-        <h1 className="mt-2 text-3xl font-semibold">Cobranças mensais</h1>
+        <h1 className="mt-1 text-2xl font-semibold sm:mt-2 sm:text-3xl">
+          Cobranças mensais
+        </h1>
         <p className="mt-2 text-slate-500">
           Cobranças geradas após o encerramento de cada plano.
         </p>

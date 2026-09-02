@@ -58,7 +58,7 @@ export function PublicLinkPanel({ childId, readOnly = false }: Props) {
   const pending = regenerate.isPending || revoke.isPending;
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div>
         <h2 className="text-xl font-semibold">Link público</h2>
         <p className="mt-1 text-sm text-slate-500">

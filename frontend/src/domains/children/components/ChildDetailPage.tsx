@@ -68,7 +68,7 @@ export function ChildDetailPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Link to="/admin/children" className="text-sm text-slate-500 underline">
         ← Voltar para crianças
       </Link>
@@ -77,7 +77,9 @@ export function ChildDetailPage() {
           <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
             Detalhes da criança
           </p>
-          <h1 className="mt-2 text-3xl font-semibold">{current.name}</h1>
+          <h1 className="mt-1 text-2xl font-semibold sm:mt-2 sm:text-3xl">
+            {current.name}
+          </h1>
           <p className="mt-2 text-slate-500">
             Nascimento: {formatDate(current.birthDate)}
           </p>
@@ -94,14 +96,14 @@ export function ChildDetailPage() {
         </span>
       </div>
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <p className="text-sm text-slate-500">Telefone do responsável</p>
           <p className="mt-2 font-semibold">{current.guardian.phone}</p>
         </div>
       </section>
       <ServicePlanSection childId={childId} readOnly={archived} />
       {!editing ? (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl font-semibold">Dados cadastrais</h2>

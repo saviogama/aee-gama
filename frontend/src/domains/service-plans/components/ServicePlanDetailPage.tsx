@@ -74,7 +74,7 @@ export function ServicePlanDetailPage() {
     current.status === 'ENDED' || current.status === 'CANCELED';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Link
         to={`/admin/children/${current.childId}`}
         className="text-sm text-slate-500 underline"
@@ -85,7 +85,9 @@ export function ServicePlanDetailPage() {
         <p className="text-sm font-medium uppercase tracking-wide text-slate-500">
           Plano de serviço
         </p>
-        <h1 className="mt-2 text-3xl font-semibold">{current.description}</h1>
+        <h1 className="mt-1 text-2xl font-semibold sm:mt-2 sm:text-3xl">
+          {current.description}
+        </h1>
         <p className="mt-2 text-slate-500">
           Status: {statusLabel(current.status)}
         </p>
@@ -103,7 +105,7 @@ export function ServicePlanDetailPage() {
           onCancel={() => setEditing(false)}
         />
       ) : (
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
               <dt className="text-slate-500">Data de início</dt>

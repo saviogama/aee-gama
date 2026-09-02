@@ -28,12 +28,12 @@ export function PublicChildHistoryPage() {
   if (!data) return <PublicUnavailable />;
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto min-h-screen max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8 lg:space-y-6 lg:py-12">
       <header className="space-y-3">
         <p className="text-sm uppercase tracking-[0.18em] text-slate-500">
           Histórico financeiro
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">
           {data.childName}
         </h1>
         <p className="text-base text-slate-600">
@@ -102,7 +102,7 @@ export function PublicChildHistoryPage() {
 
 function ChargeCard({ charge }: { charge: PublicMonthlyCharge }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <p className="text-sm text-slate-500">
         {formatMonth(charge.referenceMonth)}
       </p>
@@ -125,7 +125,7 @@ function PaidChargeCard({
   charge: PublicPaidMonthlyCharge;
 }) {
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <p className="text-sm text-slate-500">
         {formatMonth(charge.referenceMonth)}
       </p>

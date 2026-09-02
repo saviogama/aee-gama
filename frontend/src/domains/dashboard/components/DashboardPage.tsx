@@ -69,7 +69,7 @@ function ChargeLink({
 
 function Metric({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-2 text-2xl font-semibold">{value}</p>
     </div>
@@ -98,7 +98,7 @@ function ActivePlansTrend({
   const lastMonth = points.at(-1)?.month;
 
   return (
-    <div className="flex min-h-64 flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="flex min-h-52 flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:min-h-56 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-slate-500">
@@ -115,7 +115,7 @@ function ActivePlansTrend({
       <svg
         role="img"
         aria-label={`Histórico de planos ativos: ${points.map((point) => `${point.month}, ${point.count}`).join('; ')}`}
-        className="mt-5 h-36 w-full overflow-visible"
+        className="mt-4 h-28 w-full overflow-visible sm:h-32"
         viewBox="0 0 640 180"
         preserveAspectRatio="none"
       >
@@ -179,10 +179,10 @@ export function DashboardPage() {
   const summary = data.summary.data;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:mt-2 sm:text-3xl">
             Dashboard mensal
           </h1>
           <p className="mt-2 text-slate-500">
@@ -232,12 +232,12 @@ export function DashboardPage() {
         ) : summary ? (
           <div className="space-y-4">
             <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-              <div className="flex min-h-64 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="flex min-h-52 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:min-h-56 sm:p-5">
                 <div>
                   <p className="text-sm font-medium text-slate-500">
                     Planos ativos
                   </p>
-                  <p className="mt-4 text-5xl font-semibold tracking-tight">
+                  <p className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
                     {summary.activeServicePlans}
                   </p>
                 </div>
@@ -268,7 +268,7 @@ export function DashboardPage() {
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <section aria-labelledby="upcoming-heading" className="space-y-3">
           <SectionHeading id="upcoming-heading">
             Próximos vencimentos

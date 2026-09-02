@@ -26,7 +26,7 @@ export function ReceiptPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <Link
         className="receipt-back-link text-sm text-slate-500 underline"
         to="/admin/monthly-charges"
