@@ -83,7 +83,7 @@ The Pages health proxy may add `X-Health-Wake-Url` for a qualifying upstream `42
 - The 39 focused frontend and Pages tests passed with Node 24.11.1.
 - The Pages Function type check, OpenAPI check, focused lint and formatting, and production frontend build passed.
 - The full frontend suite had one failure in the current-month service-plan test and 125 passes. The same failure was reproduced against the pre-change `2b0fa66` source. That test submits a fixed September 2026 date as the current month.
-- Pending production verification of recovery from an idle Render instance.
+- Cloudflare Pages and Render deployed `6321d5f`. At 13:48 BRT, more than 15 minutes after the Render deploy completed, the production browser test began at `/`. It recorded two Pages health requests and one direct Render health request, then displayed the login screen without a reload or external wake request. A follow-up request to the Pages health endpoint returned `200` with `{ "status": "ok" }`.
 
 ## Plan Deviations
 
