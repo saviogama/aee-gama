@@ -3,6 +3,8 @@
 Status: Accepted
 Date: 2026-08-12
 
+Updated: 2026-11-27
+
 ## Context
 
 The application has very low traffic and should operate at zero or near-zero
@@ -31,6 +33,13 @@ origin directly with a dedicated secret. Automated scheduling exists only in
 Cloudflare; the NestJS in-process cron is removed while its manual command is
 preserved.
 
+The browser starts readiness checks through Pages. If the Render ingress returns
+a hibernation or challenge `429` for `GET /api/health`, Pages may advertise the
+public Render health URL. The browser may send one anonymous health request
+directly to that URL per readiness attempt and then check readiness again
+through Pages. The Pages response remains the readiness signal for opening
+the application.
+
 Each deployable owns its package manifest and lockfile. Do not add a root npm
 workspace. Credentials and provider-specific secret values remain outside Git.
 
@@ -40,7 +49,7 @@ workspace. Credentials and provider-specific secret values remain outside Git.
 
 - Static frontend and scheduled triggering can remain available while Render
   sleeps.
-- Browser API requests and refresh cookies use one application origin.
+- Browser application requests and refresh cookies use one application origin.
 - Scheduling can wake Render and retry without duplicating business logic.
 - Render can move from Free to Starter without changing application contracts.
 - Each deployable remains independently buildable and testable.

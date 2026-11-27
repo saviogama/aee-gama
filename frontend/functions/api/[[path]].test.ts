@@ -114,6 +114,78 @@ describe('Pages API proxy', () => {
   });
 
   it.each([
+    { 'x-render-routing': 'hibernate-rate-limited' },
+    { 'cf-mitigated': 'challenge' },
+  ])(
+    'advertises the configured wake URL for a health 429 with %j',
+    async (marker) => {
+      const headers = new Headers({
+        'X-Health-Wake-Url': 'https://other.example/api/health',
+      });
+      for (const [name, value] of Object.entries(marker))
+        headers.set(name, value);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response('Too Many Requests', { status: 429, headers }),
+        ),
+      );
+
+      const response = await onRequest({
+        request: new Request('https://app.example/api/health?ignored=1'),
+        env: environment,
+      });
+
+      expect(response.status).toBe(429);
+      expect(response.headers.get('X-Health-Wake-Url')).toBe(
+        'https://backend.example/api/health',
+      );
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      await expect(response.text()).resolves.toBe('Too Many Requests');
+    },
+  );
+
+  it.each([
+    { name: 'ordinary 429', marker: 'other' },
+    { name: 'health failure with a different status', status: 503 },
+    { name: 'another route', path: '/api/auth/refresh' },
+    { name: 'non-GET health request', method: 'HEAD' },
+    { name: 'insecure local origin', origin: 'http://localhost:8080' },
+  ])(
+    'omits the upstream wake header for $name',
+    async ({
+      marker = 'hibernate-rate-limited',
+      status = 429,
+      path = '/api/health',
+      method = 'GET',
+      origin = environment.BACKEND_ORIGIN,
+    }) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response(null, {
+              status,
+              headers: {
+                'x-render-routing': marker,
+                'X-Health-Wake-Url': 'https://other.example/api/health',
+              },
+            }),
+        ),
+      );
+
+      const response = await onRequest({
+        request: new Request(`https://app.example${path}`, { method }),
+        env: { BACKEND_ORIGIN: origin },
+      });
+
+      expect(response.status).toBe(status);
+      expect(response.headers.has('X-Health-Wake-Url')).toBe(false);
+    },
+  );
+
+  it.each([
     '/api/internal/jobs/materialize-service-plans',
     '/api/Internal/jobs/materialize-service-plans',
     '/api/%69nternal/jobs/materialize-service-plans',

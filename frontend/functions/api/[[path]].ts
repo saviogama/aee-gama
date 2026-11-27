@@ -2,6 +2,7 @@ type PagesEnvironment = { BACKEND_ORIGIN: string };
 type PagesContext = { request: Request; env: PagesEnvironment };
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const HEALTH_WAKE_HEADER = 'X-Health-Wake-Url';
 
 export function parseBackendOrigin(value: string): URL {
   const origin = new URL(value);
@@ -88,6 +89,17 @@ export async function onRequest({ request, env }: PagesContext) {
     });
     const headers = new Headers(upstream.headers);
     headers.set('Cache-Control', 'no-store');
+    headers.delete(HEALTH_WAKE_HEADER);
+    if (
+      request.method === 'GET' &&
+      incoming.pathname === '/api/health' &&
+      origin.protocol === 'https:' &&
+      upstream.status === 429 &&
+      (headers.get('x-render-routing') === 'hibernate-rate-limited' ||
+        headers.get('cf-mitigated') === 'challenge')
+    ) {
+      headers.set(HEALTH_WAKE_HEADER, new URL('/api/health', origin).href);
+    }
     return new Response(upstream.body, {
       status: upstream.status,
       statusText: upstream.statusText,

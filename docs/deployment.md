@@ -131,6 +131,12 @@ variable `BACKEND_ORIGIN` to the Render origin. The committed `_routes.json`
 limits Function invocations to `/api/*`; SPA routes continue to use Pages'
 static fallback.
 
+During initial readiness, Pages may attach `X-Health-Wake-Url` to a Render
+hibernation or challenge `429` for `GET /api/health`. It derives the URL from
+the existing `BACKEND_ORIGIN`. The browser can make one anonymous request to
+that URL during the 90-second readiness attempt. The application opens once
+`/api/health` through Pages returns `{ "status": "ok" }`.
+
 ### 4. Cloudflare Scheduler
 
 From `scheduler/`, authenticate Wrangler for the intended Cloudflare account.
@@ -178,6 +184,14 @@ Run these checks through the public Pages origin unless noted otherwise:
    decisions.
 9. Confirm Render serves `/api/openapi.yaml` and `/swagger` from the deployed
    repository layout.
+
+To verify recovery from a hibernation `429`, let the Render Free instance idle
+for at least 15 minutes before opening a site route with the browser's Network
+panel recording. If the initial Pages health check returns `429` with
+`X-Health-Wake-Url`, confirm that the browser makes one direct health request
+without credentials, then receives a valid health response through Pages and
+opens the original route. If the first health check succeeds, repeat after
+another idle window to exercise the recovery path.
 
 ## Rotation, Rollback, and Upgrades
 
